@@ -1,6 +1,8 @@
 import { useRef } from "react";
 import {
   Chart as ChartJS,
+  BarController,
+  LineController,
   BarElement,
   CategoryScale,
   LinearScale,
@@ -14,6 +16,8 @@ import type { Bucket } from "../../lib/period";
 import { fmtDuration, fmtHours } from "../../lib/time";
 
 ChartJS.register(
+  BarController,
+  LineController,
   BarElement,
   CategoryScale,
   LinearScale,

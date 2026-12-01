@@ -65,4 +65,4 @@ The app runs standalone (no Safari chrome), keeps working offline, and syncs via
 - App implemented: auth, timer, entry editor, today/history, summaries (day/week/month/90-day), settings, theme, offline queue, cloud sync.
 - PWA manifest, icons, service worker generated.
 - Lint and build pass; Playwright smoke test passes (timer, editor, charts, 90-day navigation, merge-by-category expansion, offline queue, cross-device sync, 390 px no horizontal overflow).
-- Deploy workflow added; awaiting GitHub Pages activation.
+- Deploy workflow runs on push to `main`; app is live at `https://XanxusVerVR.github.io/tasktick/`.

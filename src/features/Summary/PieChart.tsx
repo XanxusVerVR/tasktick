@@ -1,11 +1,11 @@
 import { useRef } from "react";
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
+import { Chart as ChartJS, ArcElement, DoughnutController, Tooltip, Legend } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
 import type { SummaryRow } from "../../lib/summary";
 import { fmtDuration } from "../../lib/time";
 import { colorForLabel } from "./chartColors";
 
-ChartJS.register(ArcElement, Tooltip, Legend);
+ChartJS.register(ArcElement, DoughnutController, Tooltip, Legend);
 
 type Props = {
   rows: SummaryRow[];

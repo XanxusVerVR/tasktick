@@ -2,6 +2,8 @@
 
 Personal work-time tracker PWA. One tap to start, one tap to stop, then name the entry. Generates daily / weekly / monthly / 90-day summaries for sharing with a manager.
 
+Live app: `https://XanxusVerVR.github.io/tasktick/`
+
 ## Docs
 
 - [Plan](docs/plan.md)
@@ -15,11 +17,11 @@ Personal work-time tracker PWA. One tap to start, one tap to stop, then name the
 - Supabase (Auth + Postgres, RLS)
 - Chart.js via react-chartjs-2
 - IndexedDB cache + offline queue
-- GitHub Pages deployment
+- GitHub Pages deployment via Actions
 
 ## Environment
 
-Copy `.env.example` to `.env` and fill in:
+Local dev: copy `.env.example` to `.env` and fill in:
 
 ```
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
@@ -28,6 +30,39 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 `.env` is gitignored. Only the publishable key belongs here — never a secret key or personal access token.
 
+Production build reads `.env.production` (committed; contains only the publishable key).
+
+## Development
+
+```bash
+npm install
+npm run dev     # http://localhost:5173
+npm run lint    # oxlint
+npm run build   # tsc -b && vite build
+```
+
+Smoke test (requires local Chrome, run `npm run dev` first):
+
+```bash
+node scripts/smoke.mjs
+```
+
+## Deploy
+
+Pushing to `main` triggers `.github/workflows/deploy.yml`: `npm ci` → `npm run build` → upload `dist` → deploy to GitHub Pages. Build base path is `/tasktick/`.
+
+## Install on iPhone
+
+1. Open `https://XanxusVerVR.github.io/tasktick/` in Safari.
+2. Share → **Add to Home Screen**.
+3. Sign in with the same email/password used on the Mac.
+
+The app runs standalone (no Safari chrome), keeps working offline, and syncs via Supabase when back online.
+
 ## Status
 
-Database schema, RLS, triggers and indexes are set up and verified. App code not started yet.
+- Database schema, RLS, triggers and indexes are set up and verified.
+- App implemented: auth, timer, entry editor, today/history, summaries (day/week/month/90-day), settings, theme, offline queue, cloud sync.
+- PWA manifest, icons, service worker generated.
+- Lint and build pass; Playwright smoke test passes (timer, editor, charts, 90-day navigation, merge-by-category expansion, offline queue, cross-device sync, 390 px no horizontal overflow).
+- Deploy workflow added; awaiting GitHub Pages activation.

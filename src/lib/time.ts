@@ -1,0 +1,126 @@
+/** All date math and formatting is fixed to GMT+8 (Asia/Taipei has no DST). */
+export const GMT8_OFFSET_MS = 8 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type Parts = {
+  y: number;
+  m: number;
+  d: number;
+  h: number;
+  mi: number;
+  s: number;
+  dow: number;
+};
+
+export function partsGmt8(ms: number): Parts {
+  const d = new Date(ms + GMT8_OFFSET_MS);
+  return {
+    y: d.getUTCFullYear(),
+    m: d.getUTCMonth() + 1,
+    d: d.getUTCDate(),
+    h: d.getUTCHours(),
+    mi: d.getUTCMinutes(),
+    s: d.getUTCSeconds(),
+    dow: d.getUTCDay(),
+  };
+}
+
+export function fromGmt8(y: number, m: number, d: number, h = 0, mi = 0, s = 0) {
+  return Date.UTC(y, m - 1, d, h, mi, s) - GMT8_OFFSET_MS;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function dayKeyOf(ms: number): string {
+  const p = partsGmt8(ms);
+  return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+}
+
+export function dayKeyToMs(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return fromGmt8(y, m, d);
+}
+
+export function addDays(key: string, n: number): string {
+  return dayKeyOf(dayKeyToMs(key) + n * DAY_MS);
+}
+
+export function weekStartKeyOf(dayKey: string): string {
+  const start = dayKeyToMs(dayKey);
+  const p = partsGmt8(start);
+  const offset = (p.dow + 6) % 7;
+  return dayKeyOf(start - offset * DAY_MS);
+}
+
+export function monthKeyOf(ms: number): string {
+  const p = partsGmt8(ms);
+  return `${p.y}-${pad(p.m)}`;
+}
+
+export function monthKeyToMs(key: string): number {
+  const [y, m] = key.split("-").map(Number);
+  return fromGmt8(y, m, 1);
+}
+
+export function addMonths(key: string, n: number): string {
+  const [y, m] = key.split("-").map(Number);
+  const total = y * 12 + (m - 1) + n;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${pad(nm)}`;
+}
+
+export function fmtDate(ms: number): string {
+  return dayKeyOf(ms);
+}
+
+export function fmtTime(ms: number): string {
+  const p = partsGmt8(ms);
+  return `${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`;
+}
+
+export function fmtDateTime(ms: number): string {
+  return `${fmtDate(ms)} ${fmtTime(ms)}`;
+}
+
+export function toInputDateTime(ms: number): string {
+  const p = partsGmt8(ms);
+  return `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`;
+}
+
+export function fromInputDateTime(value: string): number | null {
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+  );
+  if (!match) return null;
+  const [, y, m, d, h, mi, s] = match.map(Number);
+  return fromGmt8(y, m, d, h, mi, s ?? 0);
+}
+
+export function todayKey(): string {
+  return dayKeyOf(Date.now());
+}
+
+export function currentWeekStartKey(): string {
+  return weekStartKeyOf(todayKey());
+}
+
+export function currentMonthKey(): string {
+  return monthKeyOf(Date.now());
+}
+
+export function fmtDuration(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h}h ${pad(m)}m`;
+}
+
+export function fmtHours(ms: number): string {
+  return (ms / 3600000).toFixed(1);
+}
+
+export function dateRangeLabel(startMs: number, endExclusiveMs: number): string {
+  return `${fmtDate(startMs)} – ${fmtDate(endExclusiveMs - 1)}`;
+}

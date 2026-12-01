@@ -1,0 +1,374 @@
+import { useEffect, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { DEFAULT_SETTINGS } from "./types";
+import type {
+  Running,
+  Settings,
+  SyncState,
+  WorkEntry,
+} from "./types";
+import { supabase } from "./lib/supabase";
+import {
+  applyTheme,
+  loadEntries,
+  loadRunning,
+  loadSettings,
+  loadSyncState,
+  persistEntries,
+  persistRunning,
+  persistSettings,
+  persistSyncState,
+} from "./lib/db";
+import { pushEntry, pushSettings, syncAll } from "./lib/sync";
+import { TimerView } from "./features/Timer/TimerView";
+import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
+import { TodayView } from "./features/Today/TodayView";
+import { HistoryView } from "./features/History/HistoryView";
+import { SummaryView } from "./features/Summary/SummaryView";
+import { SettingsView } from "./features/Settings/SettingsView";
+import { LoginView } from "./features/Auth/LoginView";
+
+type Tab = "today" | "history" | "summary" | "settings";
+
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "today", label: "Today", icon: "⏱" },
+  { id: "history", label: "History", icon: "🗂" },
+  { id: "summary", label: "Summary", icon: "📊" },
+  { id: "settings", label: "Settings", icon: "⚙" },
+];
+
+function countPending(entries: WorkEntry[], settings: Settings): number {
+  return entries.filter((entry) => entry.pending).length + (settings.pending ? 1 : 0);
+}
+
+export default function App() {
+  const [booted, setBooted] = useState(false);
+  const [entries, setEntries] = useState<WorkEntry[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [running, setRunning] = useState<Running | null>(null);
+  const [sync, setSync] = useState<SyncState>({ pending: 0 });
+  const [session, setSession] = useState<Session | null>(null);
+  const [tab, setTab] = useState<Tab>("today");
+  const [editor, setEditor] = useState<EditorDraft | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  const entriesRef = useRef<WorkEntry[]>([]);
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+  const lastSyncRef = useRef(0);
+  const settingsPushTimer = useRef<number | undefined>(undefined);
+  const bootedRef = useRef(false);
+  const syncingRef = useRef(false);
+
+  const commitEntries = async (next: WorkEntry[]) => {
+    entriesRef.current = next;
+    setEntries(next);
+    await persistEntries(next);
+  };
+
+  const commitSettings = async (next: Settings) => {
+    settingsRef.current = next;
+    setSettings(next);
+    await persistSettings(next);
+    applyTheme(next.theme);
+  };
+
+  const runSync = async (userId: string) => {
+    if (!supabase || !bootedRef.current || syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const result = await syncAll(userId, entriesRef.current, settingsRef.current);
+      await commitEntries(result.entries);
+      await commitSettings(result.settings);
+      setSync(result.sync);
+      await persistSyncState(result.sync);
+      lastSyncRef.current = Date.now();
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [storedEntries, storedSettings, storedSync] = await Promise.all([
+        loadEntries(),
+        loadSettings(),
+        loadSyncState(),
+      ]);
+      if (!active) return;
+      entriesRef.current = storedEntries;
+      settingsRef.current = storedSettings;
+      setEntries(storedEntries);
+      setSettings(storedSettings);
+      setRunning(loadRunning());
+      setSync(storedSync);
+      applyTheme(storedSettings.theme);
+      bootedRef.current = true;
+      setBooted(true);
+
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (!active) return;
+        setSession(data.session);
+        if (data.session) void runSync(data.session.user.id);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession) void runSync(nextSession.user.id);
+    });
+    return () => subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      if (session) void runSync(session.user.id);
+    };
+    const handleVisible = () => {
+      if (document.visibilityState === "visible" && session) {
+        if (Date.now() - lastSyncRef.current > 60_000) {
+          void runSync(session.user.id);
+        }
+      }
+    };
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisible);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  const startTimer = () => {
+    const next = { startedAt: Date.now() };
+    setRunning(next);
+    persistRunning(next);
+  };
+
+  const stopTimer = (endMs: number) => {
+    const current = running;
+    if (!current) return;
+    setRunning(null);
+    persistRunning(null);
+    setEditor({
+      mode: "new",
+      entry: {
+        id: "",
+        title: "",
+        tags: [],
+        start: current.startedAt,
+        end: endMs,
+        updatedAt: 0,
+        pending: true,
+      },
+    });
+  };
+
+  const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
+    await commitEntries(next);
+    const pending = countPending(next, settingsRef.current);
+    setSync((current) => ({ ...current, pending }));
+    if (session) {
+      try {
+        const serverTime = await pushEntry(session.user.id, changed);
+        if (serverTime !== null) {
+          const confirmed = entriesRef.current.map((entry) =>
+            entry.id === changed.id
+              ? { ...entry, updatedAt: serverTime, pending: false }
+              : entry
+          );
+          await commitEntries(confirmed);
+          const nextSync = {
+            ...sync,
+            pending: countPending(confirmed, settingsRef.current),
+          };
+          setSync(nextSync);
+          await persistSyncState(nextSync);
+        }
+      } catch (error) {
+        const nextSync = {
+          ...sync,
+          pending,
+          error: error instanceof Error ? error.message : "Upload failed",
+        };
+        setSync(nextSync);
+        await persistSyncState(nextSync);
+      }
+    }
+  };
+
+  const saveEntry = async (entry: WorkEntry) => {
+    const next = [...entriesRef.current.filter((e) => e.id !== entry.id), entry];
+    setEditor(null);
+    await afterEntryChange(next, entry);
+  };
+
+  const deleteEntry = async (entry: WorkEntry) => {
+    const deleted = {
+      ...entry,
+      deleted: true,
+      updatedAt: Date.now(),
+      pending: true,
+    };
+    const next = entriesRef.current.map((e) => (e.id === entry.id ? deleted : e));
+    setEditor(null);
+    await afterEntryChange(next, deleted);
+  };
+
+  const updateSettings = async (patch: Partial<Settings>) => {
+    const next = {
+      ...settingsRef.current,
+      ...patch,
+      updatedAt: Date.now(),
+      pending: true,
+    };
+    await commitSettings(next);
+    const pending = countPending(entriesRef.current, next);
+    setSync((current) => ({ ...current, pending }));
+    if (session) {
+      const userId = session.user.id;
+      if (settingsPushTimer.current) {
+        window.clearTimeout(settingsPushTimer.current);
+      }
+      settingsPushTimer.current = window.setTimeout(async () => {
+        const latest = settingsRef.current;
+        try {
+          const serverTime = await pushSettings(userId, latest);
+          if (serverTime !== null) {
+            const confirmed = {
+              ...latest,
+              updatedAt: serverTime,
+              pending: false,
+            };
+            await commitSettings(confirmed);
+            const nextSync = {
+              ...sync,
+              pending: countPending(entriesRef.current, confirmed),
+            };
+            setSync(nextSync);
+            await persistSyncState(nextSync);
+          }
+        } catch (error) {
+          const nextSync = {
+            ...sync,
+            pending: countPending(entriesRef.current, latest),
+            error: error instanceof Error ? error.message : "Settings upload failed",
+          };
+          setSync(nextSync);
+          await persistSyncState(nextSync);
+        }
+      }, 800);
+    }
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setSession(null);
+    setTab("today");
+  };
+
+  if (!booted) {
+    return (
+      <div className="app-shell">
+        <div className="empty">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginView />;
+  }
+
+  const pending = sync.pending;
+
+  return (
+    <div className="app-shell">
+      <header className="app-head">
+        <div>
+          <h1>TaskTick</h1>
+          <div className="muted small">{session.user.email}</div>
+        </div>
+        <div className="sync-badge">
+          {syncing ? "Syncing…" : pending > 0 ? `${pending} pending` : "Logged in"}
+        </div>
+      </header>
+
+      <main className="app-main">
+        {tab === "today" && (
+          <>
+            <TimerView running={running} onStart={startTimer} onStop={stopTimer} />
+            <TodayView
+              entries={entries}
+              onEdit={(entry) => setEditor({ mode: "edit", entry })}
+            />
+          </>
+        )}
+        {tab === "history" && (
+          <HistoryView
+            entries={entries}
+            onEdit={(entry) => setEditor({ mode: "edit", entry })}
+          />
+        )}
+        {tab === "summary" && (
+          <SummaryView
+            entries={entries}
+            settings={settings}
+            onSettingsChange={updateSettings}
+          />
+        )}
+        {tab === "settings" && (
+          <SettingsView
+            settings={settings}
+            entries={entries}
+            sync={sync}
+            email={session.user.email ?? ""}
+            onSettingsChange={updateSettings}
+            onSyncNow={() => void runSync(session.user.id)}
+            onSignOut={signOut}
+          />
+        )}
+      </main>
+
+      <nav className="tabs">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={tab === item.id ? "active" : ""}
+            onClick={() => setTab(item.id)}
+          >
+            <em>{item.icon}</em>
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      {editor && (
+        <EntryEditor
+          key={editor.entry.id}
+          draft={editor}
+          entries={entries}
+          settings={settings}
+          onSave={saveEntry}
+          onDelete={deleteEntry}
+          onClose={() => setEditor(null)}
+        />
+      )}
+    </div>
+  );
+}

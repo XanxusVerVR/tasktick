@@ -8,7 +8,10 @@
 
 | 日期 | 工具／套件 | 安裝指令 | 版本 | 用途 |
 |---|---|---|---|---|
-| 2026-12-02 | （尚無新安裝） | — | — | — |
+| 2026-12-02 | 專案 npm 依賴（見 §4） | `npm install <packages>` | 見 `package-lock.json` | 建置 App |
+| 2026-12-02 | `playwright-core` | `npm install -D playwright-core` | 1.65.2 | 本機 smoke test（使用系統 Chrome，未下載瀏覽器） |
+| 2026-12-02 | `oxlint` | `npm install -D oxlint` | 1.96.0 | `npm run lint` |
+| 2026-12-02 | PWA icons | `qlmanage -t` ＋ `sips` | — | 由 `public/icons/icon.svg` 產生 PNG；未安裝新工具 |
 
 ## 2. 既有環境（非本次安裝）
 
@@ -31,10 +34,24 @@
 3. 版本一律用實際輸出（`node -v`、`brew list --versions`、`npm ls`），不憑印象。
 4. 移除或升級也要記（避免日後不知道為什麼少了某個工具）。
 
-## 4. 預計會用到的專案依賴（尚未安裝）
+## 4. 已安裝的專案依賴（2026-12-02）
 
-- `vite`、`react`、`react-dom`、`typescript`
-- `chart.js`、`react-chartjs-2`
-- `@supabase/supabase-js`
-- `idb`（IndexedDB 封裝）
-- `vite-plugin-pwa`
+實際版本取自 `npm ls --depth=0`：
+
+| 套件 | 版本 | 類型 | 用途 |
+|---|---|---|---|
+| `react` / `react-dom` | 19.3.1 | dependency | UI |
+| `vite` | 8.4.0 | devDependency | dev server／build |
+| `typescript` | 7.0.2 | devDependency | 型別檢查（`tsc -b`） |
+| `@vitejs/plugin-react` | 6.3.0 | devDependency | React transform |
+| `@types/node` | 26.6.11 | devDependency | Node 型別（vite config） |
+| `@types/react` / `@types/react-dom` | 19.3.3 / 19.3.0 | devDependency | React 型別 |
+| `@supabase/supabase-js` | 2.120.0 | dependency | Auth＋Postgres 同步 |
+| `idb-keyval` | 6.3.0 | dependency | IndexedDB 快取／離線佇列 |
+| `chart.js` | 4.6.2 | dependency | 圖表 |
+| `react-chartjs-2` | 6.0.0 | dependency | Chart.js React 包裝 |
+| `vite-plugin-pwa` | 2.0.0 | devDependency | manifest／service worker |
+| `oxlint` | 1.96.0 | devDependency | lint |
+| `playwright-core` | 1.65.2 | devDependency | smoke test（`scripts/smoke.mjs`） |
+
+`package-lock.json` 已產生，CI 用 `npm ci`。`playwright-core` 只操作系統既有的 Chrome，未下載 Playwright 瀏覽器。

@@ -12,7 +12,7 @@
 ### GitHub
 - Repo：`https://github.com/XanxusVerVR/tasktick`
 - 權限：Public
-- 狀態：空 repo（尚未 push 任何 commit）
+- 狀態：已 push 首個 commit（`main`：README、docs、`.env.example`、`.gitignore`）
 - 建立方式：`gh repo create XanxusVerVR/tasktick --public`
 
 ### Supabase
@@ -205,7 +205,7 @@ grant select, insert, update, delete on public.settings to authenticated;
 
 ## 7. 目前進度
 
-- GitHub repo：已建立（空）
+- GitHub repo：已建立並 push `main`（初版：docs、README、`.env.example`、`.gitignore`）
 - Supabase 專案：已建
 - Auth：Email 啟用、Confirm email 關閉、URL 設定完成
 - 資料庫：`entries`、`settings`、RLS、trigger、index 全部完成並驗證

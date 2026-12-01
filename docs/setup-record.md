@@ -1,0 +1,212 @@
+# TaskTick 建置紀錄
+
+最後更新：2026-12-02
+
+這份文件記錄「你給了我什麼」＋「我叫你做了什麼」＋「我在本機／雲端做了什麼」。
+放在 repo 的 `docs/` 內；token 值不記錄（只寫「有 `sbp_` token」），因此可安全進 public repo。
+
+---
+
+## 1. 你提供的資訊
+
+### GitHub
+- Repo：`https://github.com/XanxusVerVR/tasktick`
+- 權限：Public
+- 狀態：空 repo（尚未 push 任何 commit）
+- 建立方式：`gh repo create XanxusVerVR/tasktick --public`
+
+### Supabase
+- Project URL：`https://tcxnhqorwstlrgyahsfb.supabase.co`
+- Project Ref：`tcxnhqorwstlrgyahsfb`
+- Publishable key（公開，可放進 App `.env`）：
+  ```
+  sb_publishable_Unpz-1WTxLo_vZ2ykD3Spg_uSY4WCC-
+  ```
+
+### Personal Access Token（短期、scoped）
+- 存在形式：`sbp_...`（只記「有這個 token」，**不記值**）
+- 名稱：`for-local-model`
+- 到期：建立後 30 天（約 2027-01-01）
+- 資源範圍：僅 `tasktick`
+- 權限：
+  - API keys → Read and write
+  - API key secrets → Read only
+  - Database → Read and write
+  - **沒有 Auth 權限**
+- 用途：讓我直接跑 SQL、取 key；**不是給 App 用的**
+- 存放：**不存本機任何位置**（沒有檔案、沒有 env）；只存在本次對話中
+- 處置：建置完成後撤銷（Dashboard → Account → Access Tokens）
+
+### 其他
+- Supabase 回傳 API keys 時，`service_role` / secret key 也出現在原始回應中。
+- App 不使用 secret key；上線前可考慮輪替（rotate）一次。
+
+---
+
+## 2. 我叫你做的 Supabase 設定（你已完成）
+
+| 項目 | 設定 | 狀態 |
+|---|---|---|
+| Email provider | 已啟用 | ✅ |
+| Confirm email | **OFF**（註冊後可直接登入） | ✅ 你回報已關閉 |
+| Site URL | `http://localhost:5173` | ✅ |
+| Redirect URLs | `http://localhost:5173/**` | ✅ |
+| Redirect URLs | `https://XanxusVerVR.github.io/tasktick/**` | ✅ |
+| Access Token | scoped 到 `tasktick`，30 天 | ✅ |
+
+### 為什麼 Confirm email 關掉
+- 開著時 `signUp` 不回 session，要點信才能登入
+- Supabase 預設寄信服務每小時僅 2 封、best-effort
+- 開發階段關掉可避免測試卡住；正式上線給外部使用者時再打開
+
+### 部署後要改
+- Site URL → `https://XanxusVerVR.github.io/tasktick/`
+
+---
+
+## 3. 我透過 Management API 做的事
+
+### 3.1 取得 key
+```
+GET https://api.supabase.com/v1/projects/tcxnhqorwstlrgyahsfb/api-keys?reveal=true
+```
+結果取得 publishable key（見上方）。
+
+`GET /v1/projects` 因 token 沒有 `projects_read` 權限而 403，改用已知 ref 直接操作。
+
+### 3.2 連線測試
+```
+POST /v1/projects/tcxnhqorwstlrgyahsfb/database/query
+{ "query": "select version(), current_user, now()" }
+```
+結果：
+- PostgreSQL **17.12**
+- 執行身分：`postgres`
+- HTTP 201
+
+### 3.3 建表 SQL（已執行，可重複執行）
+
+```sql
+create table if not exists public.entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  category text,
+  tags text[] not null default '{}',
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  note text,
+  updated_at timestamptz not null default now(),
+  deleted boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists entries_user_start_idx
+  on public.entries (user_id, start_at desc);
+create index if not exists entries_user_updated_idx
+  on public.entries (user_id, updated_at desc);
+
+create table if not exists public.settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end $$;
+
+drop trigger if exists entries_touch_updated_at on public.entries;
+create trigger entries_touch_updated_at
+  before insert or update on public.entries
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists settings_touch_updated_at on public.settings;
+create trigger settings_touch_updated_at
+  before insert or update on public.settings
+  for each row execute function public.touch_updated_at();
+
+alter table public.entries enable row level security;
+drop policy if exists entries_own_rows on public.entries;
+create policy entries_own_rows on public.entries
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+alter table public.settings enable row level security;
+drop policy if exists settings_own_settings on public.settings;
+create policy settings_own_settings on public.settings
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.entries to authenticated;
+grant select, insert, update, delete on public.settings to authenticated;
+```
+
+### 3.4 驗證結果
+
+| 檢查 | 結果 |
+|---|---|
+| public schema 資料表 | `entries`、`settings` |
+| RLS 啟用 | `entries` ✅、`settings` ✅ |
+| Policy | `entries_own_rows`（ALL / authenticated）、`settings_own_settings`（ALL / authenticated） |
+| Trigger | `entries_touch_updated_at`、`settings_touch_updated_at` |
+| Index | `entries_pkey`、`entries_user_start_idx`、`entries_user_updated_idx`、`settings_pkey` |
+
+### 3.5 設計決策
+- `updated_at` 由 DB trigger 設為 `now()`，避免裝置時鐘誤差；跨裝置合併用伺服器時間 last-write-wins。
+- `deleted` 為軟刪除 tombstone，刪除也能同步。
+- `tags` 用 `text[]`；`settings.data` 用 `jsonb` 存分類選項、theme、merge 開關等。
+- RLS 只給 `authenticated`；`anon` 即使有 grant 也查不到 rows。
+
+---
+
+## 4. 本機環境現況（已存在，沒有新安裝）
+
+| 項目 | 版本／狀態 | 備註 |
+|---|---|---|
+| macOS | 27.2.1 | 已檢查 |
+| Node.js | v24.20.0 | 已安裝 |
+| npm | 已安裝 |  |
+| git | 已安裝 |  |
+| Homebrew | 已安裝 |  |
+| GitHub CLI `gh` | 已登入 `XanxusVerVR` | token scopes 含 `repo` |
+| SSH to GitHub | 成功 | `ssh -T git@github.com` |
+| Xcode | **未安裝** | PWA 路線不需要 |
+| `psql` | 未安裝 | 本次改用 Management API，不需要 |
+| Supabase CLI | 未安裝 | 本次不需要 |
+
+---
+
+## 5. 本機安裝紀錄
+
+> 使用者要求：開發時在本機安裝的任何東西，都要寫進文件。
+
+完整紀錄（日期／指令／版本／用途）集中在 **`docs/local-installs.md`**；每次安裝或升級都在那裡追加一列。
+截至 2026-12-02：尚無新安裝（Node、npm、git、Homebrew、gh 都是既有）。
+
+---
+
+## 6. 安全與待辦
+
+- [ ] 建置完成後撤銷 `sbp_...` token
+- [ ] 上線前把 Site URL 改成 GitHub Pages 網址
+- [ ] 上線前考慮輪替 secret key（它曾在 API 回應中出現）
+- [ ] **token 值不寫入任何本機檔案**（含本文件、`~/.tasktick/`、`.env`）
+- [ ] secret key 不進 repo；只有 publishable key 可進 `.env`
+- [ ] `.env` 要列入 `.gitignore`
+
+---
+
+## 7. 目前進度
+
+- GitHub repo：已建立（空）
+- Supabase 專案：已建
+- Auth：Email 啟用、Confirm email 關閉、URL 設定完成
+- 資料庫：`entries`、`settings`、RLS、trigger、index 全部完成並驗證
+- App 程式碼：尚未開始（等切出 Plan 模式）

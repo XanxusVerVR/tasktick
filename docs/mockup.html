@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskTick — UI Mockup v1 (English UI)</title>
+<style>
+  :root {
+    --bg: #eef1f6;
+    --card: #ffffff;
+    --ink: #111827;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --red: #dc2626;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 60px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 28px;
+    align-items: start;
+  }
+  .frame-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .caption { font-size: 12px; color: var(--muted); text-align: center; font-family: -apple-system, "PingFang TC", sans-serif; }
+  .phone {
+    width: 300px; height: 740px;
+    margin: 0 auto;
+    background: #f7f8fa;
+    border: 7px solid #101317;
+    border-radius: 34px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 14px 30px rgba(17,24,39,.16);
+  }
+  .status {
+    height: 26px; padding: 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; font-weight: 600; color: #374151;
+    background: #f7f8fa;
+  }
+  .screen { padding: 0 14px 14px; height: calc(100% - 26px); display: flex; flex-direction: column; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 12px; }
+  .head h2 { font-size: 15px; margin: 0; }
+  .head span { font-size: 10px; color: var(--muted); }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 10px 12px; box-shadow: 0 1px 3px rgba(17,24,39,.06); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .muted { color: var(--muted); font-size: 10px; }
+  .tiny { font-size: 9px; }
+  .chip {
+    display: inline-block; font-size: 8px; padding: 2px 6px; border-radius: 999px;
+    background: #eef2ff; color: #4f46e5; margin-right: 3px;
+  }
+  .chip.gray { background: #f3f4f6; color: #4b5563; }
+
+  .timer-big {
+    width: 118px; height: 118px; border-radius: 50%;
+    margin: 6px auto 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff;
+    background: radial-gradient(circle at 30% 20%, #22c55e, #15803d);
+    box-shadow: 0 8px 18px rgba(22,163,74,.32);
+  }
+  .timer-big.stop { background: radial-gradient(circle at 30% 20%, #ef4444, #b91c1c); box-shadow: 0 8px 18px rgba(220,38,38,.3); }
+  .timer-big strong { font-size: 20px; letter-spacing: .5px; }
+  .timer-big small { font-size: 9px; opacity: .85; margin-top: 2px; }
+  .elapsed { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; margin: 8px 0 2px; }
+  .elapsed-sub { text-align: center; font-size: 10px; color: var(--muted); margin-bottom: 10px; }
+
+  .total-card { margin-top: 10px; }
+  .total-card .big { font-size: 18px; font-weight: 700; }
+
+  .list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .item { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; }
+  .item .title { font-weight: 600; }
+  .item .time { font-size: 9px; color: var(--muted); }
+  .dur { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 10px; }
+
+  .sheet {
+    position: absolute; left: 7px; right: 7px; bottom: 7px;
+    background: #fff; border-radius: 22px 22px 0 0;
+    padding: 12px 14px 14px;
+    box-shadow: 0 -10px 24px rgba(17,24,39,.14);
+  }
+  .sheet-handle { width: 34px; height: 4px; border-radius: 2px; background: #d1d5db; margin: 0 auto 10px; }
+  .sheet h3 { font-size: 12px; margin: 0 0 8px; }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 9px; color: var(--muted); margin-bottom: 3px; }
+  .input {
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+    font-size: 11px; background: #fff; display: flex; justify-content: space-between;
+  }
+  .input .cursor { color: var(--blue); }
+  .suggest {
+    margin-top: 4px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden;
+  }
+  .suggest-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 8px; font-size: 10px; border-bottom: 1px solid #f1f3f5;
+  }
+  .suggest-row:last-child { border-bottom: 0; }
+  .suggest-row.hit { background: #eff6ff; }
+  .textarea {
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
+    font-size: 10px; color: var(--muted); min-height: 40px;
+  }
+  .btn {
+    border-radius: 10px; padding: 9px; font-size: 11px; font-weight: 600;
+    text-align: center; color: #fff; background: var(--blue); margin-top: 6px;
+  }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .btn.green { background: var(--green); }
+
+  .tabs {
+    margin-top: auto; display: flex; justify-content: space-around;
+    padding: 7px 0 2px; border-top: 1px solid var(--line);
+    font-size: 8px; color: var(--muted); background: #fff;
+  }
+  .tabs .active { color: var(--blue); font-weight: 600; }
+  .tabs div { text-align: center; }
+  .tabs em { display: block; font-size: 12px; font-style: normal; }
+
+  .seg {
+    display: flex; background: #e9ebef; border-radius: 8px; padding: 2px; margin-bottom: 6px;
+  }
+  .seg span { flex: 1; text-align: center; font-size: 9px; padding: 4px 0; border-radius: 6px; color: #4b5563; }
+  .seg .on { background: #fff; color: #111827; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  .range-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #fff; border-radius: 10px; padding: 6px 10px; margin-bottom: 6px;
+    box-shadow: 0 1px 3px rgba(17,24,39,.06);
+  }
+  .range-nav .arrow { color: var(--blue); font-size: 15px; font-weight: 700; line-height: 1; }
+  .range-nav .arrow.off { color: #cbd5e1; }
+  .range-nav .mid { text-align: center; font-size: 10px; font-weight: 600; }
+  .range-nav .mid small { display: block; font-size: 8px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+  .quick { display: flex; gap: 4px; margin-bottom: 8px; }
+  .quick span { font-size: 8px; padding: 3px 8px; border-radius: 999px; background: #e5e7eb; color: #4b5563; }
+  .quick .on { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+
+  .switchline { display: flex; align-items: center; justify-content: space-between; font-size: 8px; color: #4b5563; margin: 0 0 8px; }
+  .switch { width: 22px; height: 12px; border-radius: 999px; background: #d1d5db; position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; top: 1px; left: 1px; }
+
+  .chart-card { margin-bottom: 8px; }
+  .chart-title { font-size: 9px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+  .pie-wrap { display: flex; gap: 8px; align-items: center; }
+  .legend { flex: 1; font-size: 8px; color: #374151; }
+  .legend div { display: flex; align-items: center; gap: 4px; margin-bottom: 3px; }
+  .dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 54px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+  .bar { width: 100%; border-radius: 3px 3px 0 0; background: #93c5fd; }
+  .bar-col span { font-size: 7px; color: var(--muted); }
+  .bar-col b { font-size: 7px; color: #374151; }
+
+  .rank { display: flex; flex-direction: column; gap: 4px; }
+  .rank-row { display: flex; align-items: center; gap: 5px; font-size: 8px; }
+  .rank-name { width: 74px; color: #374151; text-align: right; flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .rank-track { flex: 1; background: #eef2f7; border-radius: 3px; height: 9px; }
+  .rank-fill { height: 100%; border-radius: 3px; background: #60a5fa; }
+  .rank-val { width: 32px; color: #374151; flex: none; }
+
+  .summary-box {
+    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+    padding: 7px 8px; font-size: 8px; line-height: 1.55; color: #334155;
+    white-space: pre-wrap; margin-top: 4px;
+  }
+  .checkline { display: flex; align-items: center; gap: 4px; font-size: 8px; color: #4b5563; margin: 6px 0; }
+  .checkbox { width: 9px; height: 9px; border: 1px solid #9ca3af; border-radius: 2px; }
+  .actions { display: flex; gap: 6px; }
+  .actions .btn { flex: 1; margin-top: 0; }
+
+  .day-block { margin-bottom: 7px; }
+  .day-head { display: flex; justify-content: space-between; font-size: 9px; font-weight: 600; margin-bottom: 3px; }
+  .day-head span { color: var(--muted); font-weight: 400; }
+
+  .set-block { margin-bottom: 8px; }
+  .set-block h4 { font-size: 9px; margin: 0 0 4px; color: #374151; }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  .sync { font-size: 8px; color: var(--muted); line-height: 1.6; }
+
+  /* Dark theme (default in real app) */
+  .phone.dark {
+    background: #0b0f17;
+    border-color: #05070b;
+    color: #e5e7eb;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .5);
+  }
+  .phone.dark .status { background: #0b0f17; color: #cbd5e1; }
+  .phone.dark .head span,
+  .phone.dark .muted,
+  .phone.dark .tiny,
+  .phone.dark .time,
+  .phone.dark .elapsed-sub { color: #9ca3af; }
+  .phone.dark .card { background: #151a23; box-shadow: none; }
+  .phone.dark .elapsed,
+  .phone.dark .big,
+  .phone.dark .title { color: #e5e7eb; }
+  .phone.dark .chip { background: #1e293b; color: #93c5fd; }
+  .phone.dark .chip.gray { background: #262c36; color: #cbd5e1; }
+  .phone.dark .tabs { background: #151a23; border-top-color: #262c36; color: #9ca3af; }
+  .phone.dark .tabs .active { color: #60a5fa; }
+</style>
+</head>
+<body>
+  <h1>TaskTick — UI Mockup（v1）</h1>
+  <div class="sub">App 介面全英文；下方說明為中文。PWA 示意圖（iPhone 尺寸縮小版），非實際程式。</div>
+
+  <div class="grid">
+
+    <!-- A. Timer idle -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>TaskTick</h2><span>2026-12-02</span></div>
+          <div class="timer-big"><strong>Start</strong><small>Tap to start</small></div>
+          <div class="total-card card">
+            <div class="row"><span class="muted">Today total</span><span class="tiny">4 entries</span></div>
+            <div class="big">3h 20m</div>
+          </div>
+          <div class="card" style="margin-top:8px">
+            <div class="row"><span class="tiny" style="font-weight:600">Recent</span><span class="tiny muted">Today</span></div>
+            <div class="list">
+              <div class="item"><div><div class="title">Requirements interview</div><div class="time">09:10:00–10:05:00</div></div><div class="dur">55m</div></div>
+              <div class="item"><div><div class="title">Internal meeting</div><div class="time">10:10:00–11:20:00</div></div><div class="dur">1h 10m</div></div>
+              <div class="item"><div><div class="title">Development</div><div class="time">11:25:00–12:40:00</div></div><div class="dur">1h 15m</div></div>
+            </div>
+          </div>
+          <div class="tabs"><div class="active"><em>◷</em>Today</div><div><em>▤</em>History</div><div><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">A. 首頁：一鍵 Start</div>
+    </div>
+
+    <!-- B. Running + sheet -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>10:12</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>TaskTick</h2><span>Tracking</span></div>
+          <div class="elapsed">00:42:17</div>
+          <div class="elapsed-sub">Started at 2026-12-02 09:30:00</div>
+          <div class="timer-big stop" style="width:96px;height:96px"><strong>Stop</strong><small>Tap to stop</small></div>
+          <div class="tabs"><div class="active"><em>◷</em>Today</div><div><em>▤</em>History</div><div><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <h3>What were you working on?</h3>
+          <div class="field">
+            <label>Work name</label>
+            <div class="input"><span>Client A deck</span><span class="cursor">|</span></div>
+            <div class="suggest">
+              <div class="suggest-row hit"><span>Client A deck design</span><span class="muted">Last used 2026-11-28</span></div>
+              <div class="suggest-row"><span>Client A requirements</span><span class="muted">Last used 2026-11-25</span></div>
+              <div class="suggest-row"><span>Client A deck revision</span><span class="muted">Last used 2026-11-21</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Category (optional)</label>
+            <div class="input"><span>Client A</span><span>▾</span></div>
+          </div>
+          <div class="field">
+            <label>Tags (optional)</label>
+            <div class="chips" style="margin-bottom:3px">
+              <span class="chip">Client</span><span class="chip gray">Urgent</span><span class="chip gray">+ New tag</span>
+            </div>
+            <div class="tiny muted">Tap a tag to add / remove</div>
+          </div>
+          <div class="field">
+            <label>Note (optional)</label>
+            <div class="textarea">Confirm draft with client…</div>
+          </div>
+          <div class="btn">Save</div>
+        </div>
+      </div>
+      <div class="caption">B. 結束後輸入：名稱建議＋單一分類＋多個 tag＋備註（全英文）</div>
+    </div>
+
+    <!-- C. Today -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>17:05</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>Today</h2><span>2026-12-02</span></div>
+          <div class="card">
+            <div class="row"><span class="muted">Today total</span><span class="tiny">5 entries</span></div>
+            <div class="big">4h 12m</div>
+          </div>
+          <div class="list">
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Client A deck design</div><div class="time">09:30:00–10:12:00</div></div><div class="dur">42m</div></div>
+              <div style="margin-top:4px"><span class="chip">Client A</span><span class="chip gray">Client</span><span class="chip gray">Urgent</span><span class="tiny">📝</span></div>
+            </div>
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Requirements interview</div><div class="time">10:20:00–11:15:00</div></div><div class="dur">55m</div></div>
+              <div style="margin-top:4px"><span class="chip">Internal</span><span class="chip gray">Recurring</span></div>
+            </div>
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Development</div><div class="time">11:25:00–12:40:00</div></div><div class="dur">1h 15m</div></div>
+              <div style="margin-top:4px"><span class="chip">Project B</span><span class="chip gray">Deep work</span><span class="chip gray">+2</span></div>
+            </div>
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Internal meeting</div><div class="time">14:00:00–14:40:00</div></div><div class="dur">40m</div></div>
+              <div style="margin-top:4px"><span class="chip">Internal</span><span class="chip gray">Recurring</span></div>
+            </div>
+          </div>
+          <div class="tabs"><div class="active"><em>◷</em>Today</div><div><em>▤</em>History</div><div><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">C. 今天：總計＋明細（顯示 tag，可編輯、可補 Note）</div>
+    </div>
+
+    <!-- D. Summary + charts -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>17:10</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>Summary</h2><span>2026-11-24 – 2026-11-30</span></div>
+          <div class="seg"><span>Day</span><span class="on">Week</span><span>Month</span><span>90 days</span></div>
+          <div class="range-nav">
+            <span class="arrow">‹</span>
+            <div class="mid">2026-11-24 – 2026-11-30<small>Last week</small></div>
+            <span class="arrow off">›</span>
+          </div>
+          <div class="quick"><span class="on">Last week</span><span>This week</span></div>
+          <div class="switchline"><span>Merge by category</span><span class="switch"></span></div>
+          <div class="tiny muted" style="margin-bottom:8px">Tap a group to expand / collapse</div>
+
+          <div class="chart-card card">
+            <div class="chart-title">Work item share</div>
+            <div class="pie-wrap">
+              <svg width="76" height="76" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="55" fill="none" stroke="#e5e7eb" stroke-width="18"/>
+                <g transform="rotate(-90 70 70)">
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#5B8FF9" stroke-width="18"
+                          stroke-dasharray="109 345.6" stroke-dashoffset="0"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#61DDAA" stroke-width="18"
+                          stroke-dasharray="87 345.6" stroke-dashoffset="-109"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#F6BD16" stroke-width="18"
+                          stroke-dasharray="65 345.6" stroke-dashoffset="-196"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#7262FD" stroke-width="18"
+                          stroke-dasharray="59 345.6" stroke-dashoffset="-261"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#78D3F8" stroke-width="18"
+                          stroke-dasharray="26 345.6" stroke-dashoffset="-320"/>
+                </g>
+                <text x="70" y="66" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">38h20m</text>
+                <text x="70" y="82" text-anchor="middle" font-size="9" fill="#6b7280">Total</text>
+              </svg>
+              <div class="legend">
+                <div><span class="dot" style="background:#5B8FF9"></span>Deck design 12h05m</div>
+                <div><span class="dot" style="background:#61DDAA"></span>Req. interview 9h40m</div>
+                <div><span class="dot" style="background:#F6BD16"></span>Meetings 7h15m</div>
+                <div><span class="dot" style="background:#7262FD"></span>Development 6h30m</div>
+                <div><span class="dot" style="background:#78D3F8"></span>Admin 2h50m</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-card card">
+            <div class="chart-title">Daily total</div>
+            <div class="tiny muted" style="margin-bottom:4px">Bars: daily hours · Line: trend</div>
+            <svg width="100%" height="88" viewBox="0 0 272 88">
+              <line x1="14" y1="64" x2="258" y2="64" stroke="#e5e7eb" stroke-width="1"/>
+
+              <rect x="14" y="19" width="28" height="45" rx="2" fill="#93c5fd"/>
+              <rect x="50" y="14" width="28" height="50" rx="2" fill="#93c5fd"/>
+              <rect x="86" y="24" width="28" height="40" rx="2" fill="#93c5fd"/>
+              <rect x="122" y="8" width="28" height="56" rx="2" fill="#93c5fd"/>
+              <rect x="158" y="20" width="28" height="44" rx="2" fill="#93c5fd"/>
+              <rect x="194" y="50" width="28" height="14" rx="2" fill="#93c5fd"/>
+              <rect x="230" y="48" width="28" height="16" rx="2" fill="#93c5fd"/>
+
+              <text x="28" y="17" text-anchor="middle" font-size="7" fill="#374151">6.5</text>
+              <text x="64" y="12" text-anchor="middle" font-size="7" fill="#374151">7.2</text>
+              <text x="100" y="22" text-anchor="middle" font-size="7" fill="#374151">5.8</text>
+              <text x="136" y="6" text-anchor="middle" font-size="7" fill="#374151">8.1</text>
+              <text x="172" y="18" text-anchor="middle" font-size="7" fill="#374151">6.4</text>
+              <text x="208" y="48" text-anchor="middle" font-size="7" fill="#374151">2.0</text>
+              <text x="244" y="46" text-anchor="middle" font-size="7" fill="#374151">2.3</text>
+
+              <polyline points="28,19 64,14 100,24 136,8 172,20 208,50 244,48"
+                        fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#f59e0b">
+                <circle cx="28" cy="19" r="2.5"/>
+                <circle cx="64" cy="14" r="2.5"/>
+                <circle cx="100" cy="24" r="2.5"/>
+                <circle cx="136" cy="8" r="2.5"/>
+                <circle cx="172" cy="20" r="2.5"/>
+                <circle cx="208" cy="50" r="2.5"/>
+                <circle cx="244" cy="48" r="2.5"/>
+              </g>
+
+              <text x="28" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Mon</text>
+              <text x="64" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Tue</text>
+              <text x="100" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Wed</text>
+              <text x="136" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Thu</text>
+              <text x="172" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Fri</text>
+              <text x="208" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Sat</text>
+              <text x="244" y="78" text-anchor="middle" font-size="7" fill="#6b7280">Sun</text>
+            </svg>
+            <div class="tiny muted" style="margin-top:4px">7 days · 2026-11-24 – 2026-11-30</div>
+          </div>
+
+          <div class="chart-card card">
+            <div class="chart-title">Top work items (top 5)</div>
+            <div class="rank">
+              <div class="rank-row"><span class="rank-name">Deck design</span><div class="rank-track"><div class="rank-fill" style="width:100%"></div></div><span class="rank-val">12h05</span></div>
+              <div class="rank-row"><span class="rank-name">Req. interview</span><div class="rank-track"><div class="rank-fill" style="width:80%"></div></div><span class="rank-val">9h40</span></div>
+              <div class="rank-row"><span class="rank-name">Meetings</span><div class="rank-track"><div class="rank-fill" style="width:60%"></div></div><span class="rank-val">7h15</span></div>
+              <div class="rank-row"><span class="rank-name">Development</span><div class="rank-track"><div class="rank-fill" style="width:54%"></div></div><span class="rank-val">6h30</span></div>
+              <div class="rank-row"><span class="rank-name">Admin</span><div class="rank-track"><div class="rank-fill" style="width:23%"></div></div><span class="rank-val">2h50</span></div>
+            </div>
+          </div>
+
+          <div class="summary-box">Weekly summary (2026-11-24 – 2026-11-30)
+Total: 38h 20m (42 entries)
+1. Deck design · Client A 12h 05m (8 entries)
+2. Requirements interview · Internal 9h 40m (6 entries)</div>
+          <div class="checkline"><span class="checkbox"></span>Include notes</div>
+          <div class="checkline"><span class="checkbox"></span>Include tags</div>
+          <div class="actions"><div class="btn ghost">Copy</div><div class="btn">Share</div></div>
+
+          <div class="tabs"><div><em>◷</em>Today</div><div><em>▤</em>History</div><div class="active"><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">D. Summary：Day／Week／Month／90 days 切換＋趨勢線＋合併開關＋分享</div>
+    </div>
+
+    <!-- E. History -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>17:15</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>History</h2><span>By date</span></div>
+          <div class="day-block card">
+            <div class="day-head"><div>2026-12-02 (Wed)</div><span>4h 12m</span></div>
+            <div class="item"><div><div class="title">Client A deck design</div><div class="time">09:30:00–10:12:00</div></div><div class="dur">42m</div></div>
+            <div class="item"><div><div class="title">Requirements interview</div><div class="time">10:20:00–11:15:00</div></div><div class="dur">55m</div></div>
+            <div class="item"><div><div class="title">Development</div><div class="time">11:25:00–12:40:00</div></div><div class="dur">1h15m</div></div>
+          </div>
+          <div class="day-block card">
+            <div class="day-head"><div>2026-12-01 (Tue)</div><span>6h 05m</span></div>
+            <div class="item"><div><div class="title">Internal meeting</div><div class="time">09:00:00–09:50:00</div></div><div class="dur">50m</div></div>
+            <div class="item"><div><div class="title">Client B proposal</div><div class="time">10:00:00–12:00:00</div></div><div class="dur">2h00m</div></div>
+            <div class="item"><div><div class="title">Admin tasks</div><div class="time">14:00:00–14:35:00</div></div><div class="dur">35m</div></div>
+          </div>
+          <div class="day-block card">
+            <div class="day-head"><div>2026-11-30 (Mon)</div><span>6h 30m</span></div>
+            <div class="item"><div><div class="title">Deck design</div><div class="time">09:15:00–12:00:00</div></div><div class="dur">2h45m</div></div>
+          </div>
+          <div class="tabs"><div><em>◷</em>Today</div><div class="active"><em>▤</em>History</div><div><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">E. History：按日分組，點進看明細</div>
+    </div>
+
+    <!-- F. Settings -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>17:20</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>Settings</h2><span>Synced</span></div>
+
+          <div class="set-block card">
+            <h4>Category: Project</h4>
+            <div class="chips">
+              <span class="chip">Client A</span><span class="chip">Client B</span><span class="chip">Internal</span><span class="chip">Project C</span>
+            </div>
+            <div class="tiny muted" style="margin-top:4px">Add or remove options</div>
+          </div>
+
+          <div class="set-block card">
+            <h4>Tags</h4>
+            <div class="chips">
+              <span class="chip gray">Client</span><span class="chip gray">Urgent</span><span class="chip gray">Deep work</span><span class="chip gray">Recurring</span>
+            </div>
+            <div class="tiny muted" style="margin-top:4px">Tags come from records; create a new one when logging</div>
+          </div>
+
+          <div class="set-block card">
+            <h4>Theme</h4>
+            <div class="chips">
+              <span class="chip">Dark</span><span class="chip gray">Light</span>
+            </div>
+          </div>
+
+          <div class="set-block card">
+            <h4>Account</h4>
+            <div class="row"><span class="tiny">me@example.com</span><span class="tiny muted">Logged in</span></div>
+          </div>
+
+          <div class="set-block card">
+            <h4>Sync</h4>
+            <div class="sync">
+              Last synced: 2026-12-02 17:19:00<br>
+              Pending uploads: 0<br>
+              Phone and Mac share the same data
+            </div>
+          </div>
+
+          <div class="set-block card">
+            <h4>Backup</h4>
+            <div class="actions" style="margin-top:4px">
+              <div class="btn ghost">Export JSON</div>
+              <div class="btn ghost">Export CSV</div>
+            </div>
+          </div>
+
+          <div class="tabs"><div><em>◷</em>Today</div><div><em>▤</em>History</div><div><em>◔</em>Summary</div><div class="active"><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">F. Settings：單一分類、tag 池、Theme（Dark 預設）、帳號、同步、備份</div>
+    </div>
+
+    <!-- G. Summary — 90 days -->
+    <div class="frame-wrap">
+      <div class="phone">
+        <div class="status"><span>17:25</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>Summary</h2><span>2026-09-04 – 2026-12-02</span></div>
+          <div class="seg"><span>Day</span><span>Week</span><span>Month</span><span class="on">90 days</span></div>
+          <div class="range-nav">
+            <span class="arrow">‹</span>
+            <div class="mid">2026-09-04 – 2026-12-02<small>Last 90 days</small></div>
+            <span class="arrow off">›</span>
+          </div>
+          <div class="quick"><span>Previous 90 days</span><span class="on">Last 90 days</span></div>
+          <div class="switchline"><span>Merge by category</span><span class="switch"></span></div>
+          <div class="tiny muted" style="margin-bottom:8px">Tap a group to expand / collapse</div>
+
+          <div class="chart-card card">
+            <div class="chart-title">Work item share</div>
+            <div class="pie-wrap">
+              <svg width="76" height="76" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="55" fill="none" stroke="#e5e7eb" stroke-width="18"/>
+                <g transform="rotate(-90 70 70)">
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#5B8FF9" stroke-width="18"
+                          stroke-dasharray="92.5 345.6" stroke-dashoffset="0"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#61DDAA" stroke-width="18"
+                          stroke-dasharray="65.7 345.6" stroke-dashoffset="-92.5"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#F6BD16" stroke-width="18"
+                          stroke-dasharray="52.5 345.6" stroke-dashoffset="-158.2"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#7262FD" stroke-width="18"
+                          stroke-dasharray="46.7 345.6" stroke-dashoffset="-210.7"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#78D3F8" stroke-width="18"
+                          stroke-dasharray="29.9 345.6" stroke-dashoffset="-257.4"/>
+                  <circle cx="70" cy="70" r="55" fill="none" stroke="#65789B" stroke-width="18"
+                          stroke-dasharray="58.2 345.6" stroke-dashoffset="-287.3"/>
+                </g>
+                <text x="70" y="66" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">142h30m</text>
+                <text x="70" y="82" text-anchor="middle" font-size="9" fill="#6b7280">Total</text>
+              </svg>
+              <div class="legend">
+                <div><span class="dot" style="background:#5B8FF9"></span>Deck design 38h10m</div>
+                <div><span class="dot" style="background:#61DDAA"></span>Req. interview 27h05m</div>
+                <div><span class="dot" style="background:#F6BD16"></span>Meetings 21h40m</div>
+                <div><span class="dot" style="background:#7262FD"></span>Development 19h15m</div>
+                <div><span class="dot" style="background:#78D3F8"></span>Admin 12h20m</div>
+                <div><span class="dot" style="background:#65789B"></span>Other 24h00m</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-card card">
+            <div class="chart-title">Weekly total</div>
+            <div class="tiny muted" style="margin-bottom:4px">Bars: weekly hours · Line: trend</div>
+            <svg width="100%" height="88" viewBox="0 0 272 88">
+              <line x1="8" y1="64" x2="264" y2="64" stroke="#e5e7eb" stroke-width="1"/>
+
+              <rect x="8" y="32" width="16" height="32" rx="2" fill="#93c5fd"/>
+              <rect x="28" y="22" width="16" height="42" rx="2" fill="#93c5fd"/>
+              <rect x="48" y="16" width="16" height="48" rx="2" fill="#93c5fd"/>
+              <rect x="68" y="28" width="16" height="36" rx="2" fill="#93c5fd"/>
+              <rect x="88" y="10" width="16" height="54" rx="2" fill="#93c5fd"/>
+              <rect x="108" y="14" width="16" height="50" rx="2" fill="#93c5fd"/>
+              <rect x="128" y="20" width="16" height="44" rx="2" fill="#93c5fd"/>
+              <rect x="148" y="8" width="16" height="56" rx="2" fill="#93c5fd"/>
+              <rect x="168" y="16" width="16" height="48" rx="2" fill="#93c5fd"/>
+              <rect x="188" y="22" width="16" height="42" rx="2" fill="#93c5fd"/>
+              <rect x="208" y="18" width="16" height="46" rx="2" fill="#93c5fd"/>
+              <rect x="228" y="12" width="16" height="52" rx="2" fill="#93c5fd"/>
+              <rect x="248" y="44" width="16" height="20" rx="2" fill="#93c5fd"/>
+
+              <text x="16" y="30" text-anchor="middle" font-size="7" fill="#374151">8.0</text>
+              <text x="36" y="20" text-anchor="middle" font-size="7" fill="#374151">10.5</text>
+              <text x="56" y="14" text-anchor="middle" font-size="7" fill="#374151">12.0</text>
+              <text x="76" y="26" text-anchor="middle" font-size="7" fill="#374151">9.0</text>
+              <text x="96" y="8" text-anchor="middle" font-size="7" fill="#374151">13.5</text>
+              <text x="116" y="12" text-anchor="middle" font-size="7" fill="#374151">12.5</text>
+              <text x="136" y="18" text-anchor="middle" font-size="7" fill="#374151">11.0</text>
+              <text x="156" y="6" text-anchor="middle" font-size="7" fill="#374151">14.0</text>
+              <text x="176" y="14" text-anchor="middle" font-size="7" fill="#374151">12.0</text>
+              <text x="196" y="20" text-anchor="middle" font-size="7" fill="#374151">10.5</text>
+              <text x="216" y="16" text-anchor="middle" font-size="7" fill="#374151">11.5</text>
+              <text x="236" y="10" text-anchor="middle" font-size="7" fill="#374151">13.0</text>
+              <text x="256" y="42" text-anchor="middle" font-size="7" fill="#374151">5.0</text>
+
+              <polyline points="16,32 36,22 56,16 76,28 96,10 116,14 136,20 156,8 176,16 196,22 216,18 236,12 256,44"
+                        fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#f59e0b">
+                <circle cx="16" cy="32" r="2.5"/>
+                <circle cx="36" cy="22" r="2.5"/>
+                <circle cx="56" cy="16" r="2.5"/>
+                <circle cx="76" cy="28" r="2.5"/>
+                <circle cx="96" cy="10" r="2.5"/>
+                <circle cx="116" cy="14" r="2.5"/>
+                <circle cx="136" cy="20" r="2.5"/>
+                <circle cx="156" cy="8" r="2.5"/>
+                <circle cx="176" cy="16" r="2.5"/>
+                <circle cx="196" cy="22" r="2.5"/>
+                <circle cx="216" cy="18" r="2.5"/>
+                <circle cx="236" cy="12" r="2.5"/>
+                <circle cx="256" cy="44" r="2.5"/>
+              </g>
+
+              <text x="16" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W1</text>
+              <text x="36" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W2</text>
+              <text x="56" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W3</text>
+              <text x="76" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W4</text>
+              <text x="96" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W5</text>
+              <text x="116" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W6</text>
+              <text x="136" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W7</text>
+              <text x="156" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W8</text>
+              <text x="176" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W9</text>
+              <text x="196" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W10</text>
+              <text x="216" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W11</text>
+              <text x="236" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W12</text>
+              <text x="256" y="78" text-anchor="middle" font-size="7" fill="#6b7280">W13</text>
+            </svg>
+            <div class="tiny muted" style="margin-top:4px">13 weeks · sum 142.5h · 2026-09-04 – 2026-12-02</div>
+          </div>
+
+          <div class="summary-box">90-day summary (2026-09-04 – 2026-12-02)
+Total: 142h 30m (210 entries)
+1. Deck design · Client A 38h 10m (22 entries)
+2. Requirements interview · Internal 27h 05m (18 entries)</div>
+          <div class="checkline"><span class="checkbox"></span>Include notes</div>
+          <div class="checkline"><span class="checkbox"></span>Include tags</div>
+          <div class="actions"><div class="btn ghost">Copy</div><div class="btn">Share</div></div>
+
+          <div class="tabs"><div><em>◷</em>Today</div><div><em>▤</em>History</div><div class="active"><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">G. Summary：90 天（滾動 90 個日曆日）＋圓餅圖＋每週長條圖與趨勢線</div>
+    </div>
+
+    <!-- H. Dark theme (default) -->
+    <div class="frame-wrap">
+      <div class="phone dark">
+        <div class="status"><span>17:30</span><span>●●● ▮</span></div>
+        <div class="screen">
+          <div class="head"><h2>Today</h2><span>2026-12-02</span></div>
+          <div class="card">
+            <div class="row"><span class="muted">Today total</span><span class="tiny">3 entries</span></div>
+            <div class="big">2h 37m</div>
+          </div>
+          <div class="list">
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Client A deck design</div><div class="time">09:30:00–10:12:00</div></div><div class="dur">42m</div></div>
+              <div style="margin-top:4px"><span class="chip">Client A</span><span class="chip gray">Client</span><span class="chip gray">Urgent</span><span class="tiny">📝</span></div>
+            </div>
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Requirements interview</div><div class="time">10:20:00–11:15:00</div></div><div class="dur">55m</div></div>
+              <div style="margin-top:4px"><span class="chip">Internal</span><span class="chip gray">Recurring</span></div>
+            </div>
+            <div class="card">
+              <div class="row"><div><div class="title" style="font-size:11px;font-weight:600">Development</div><div class="time">11:25:00–12:40:00</div></div><div class="dur">1h 15m</div></div>
+              <div style="margin-top:4px"><span class="chip">Project B</span><span class="chip gray">Deep work</span><span class="chip gray">+2</span></div>
+            </div>
+          </div>
+          <div class="tabs"><div class="active"><em>◷</em>Today</div><div><em>▤</em>History</div><div><em>◔</em>Summary</div><div><em>⚙</em>Settings</div></div>
+        </div>
+      </div>
+      <div class="caption">H. Dark theme（預設黑色系）｜Settings → Theme 可切 Light</div>
+    </div>
+
+  </div>
+</body>
+</html>

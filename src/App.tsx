@@ -66,6 +66,7 @@ export default function App() {
   const entriesRef = useRef<WorkEntry[]>([]);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
   const runningRef = useRef<Running | null>(null);
+  const syncRef = useRef<SyncState>({ pending: 0 });
   const lastSyncRef = useRef(0);
   const settingsPushTimer = useRef<number | undefined>(undefined);
   const bootedRef = useRef(false);
@@ -84,15 +85,20 @@ export default function App() {
     applyTheme(next.theme);
   };
 
-  const refreshPending = () => {
-    setSync((current) => {
-      const next = {
-        ...current,
-        pending: countPending(entriesRef.current, settingsRef.current),
-      };
-      void persistSyncState(next);
-      return next;
-    });
+  /** Always builds on the latest sync state, never a render-time snapshot. */
+  const commitSync = async (next: SyncState) => {
+    syncRef.current = next;
+    setSync(next);
+    await persistSyncState(next);
+  };
+
+  /** Recount pending; an upload error is cleared once nothing is pending. */
+  const refreshPending = async (error?: string) => {
+    const pending = countPending(entriesRef.current, settingsRef.current);
+    const next: SyncState = { ...syncRef.current, pending };
+    if (error) next.error = error;
+    else if (pending === 0) delete next.error;
+    await commitSync(next);
   };
 
   const runSync = async (userId: string) => {
@@ -134,12 +140,10 @@ export default function App() {
 
       await commitEntries(merged);
       await commitSettings(nextSettings);
-      const nextSync = {
+      await commitSync({
         ...result.sync,
         pending: countPending(merged, nextSettings),
-      };
-      setSync(nextSync);
-      await persistSyncState(nextSync);
+      });
       lastSyncRef.current = Date.now();
     } finally {
       syncingRef.current = false;
@@ -186,6 +190,7 @@ export default function App() {
         setRunning(storedRunning);
       }
       setReadOnly(loadReadOnly());
+      syncRef.current = storedSync;
       setSync(storedSync);
       applyTheme(storedSettings.theme);
       bootedRef.current = true;
@@ -233,7 +238,7 @@ export default function App() {
         ].sort((a, b) => b.start - a.start);
         void (async () => {
           await commitEntries(next);
-          refreshPending();
+          await refreshPending();
         })();
       },
       onEntryDeleted: (id) => {
@@ -241,7 +246,7 @@ export default function App() {
         const next = entriesRef.current.filter((entry) => entry.id !== id);
         void (async () => {
           await commitEntries(next);
-          refreshPending();
+          await refreshPending();
         })();
       },
       onSettings: (remote) => {
@@ -252,7 +257,7 @@ export default function App() {
         if (localNewer) return;
         void (async () => {
           await commitSettings(remote);
-          refreshPending();
+          await refreshPending();
         })();
       },
     });
@@ -355,7 +360,7 @@ export default function App() {
     for (const entry of imported) byId.set(entry.id, entry);
     const next = [...byId.values()].sort((a, b) => b.start - a.start);
     await commitEntries(next);
-    refreshPending();
+    await refreshPending();
     if (session) void runSync(session.user.id);
   };
 
@@ -371,8 +376,7 @@ export default function App() {
 
   const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
     await commitEntries(next);
-    const pending = countPending(next, settingsRef.current);
-    setSync((current) => ({ ...current, pending }));
+    await refreshPending();
     if (session) {
       try {
         const serverTime = await pushEntry(session.user.id, changed);
@@ -383,21 +387,10 @@ export default function App() {
               : entry
           );
           await commitEntries(confirmed);
-          const nextSync = {
-            ...sync,
-            pending: countPending(confirmed, settingsRef.current),
-          };
-          setSync(nextSync);
-          await persistSyncState(nextSync);
+          await refreshPending();
         }
       } catch (error) {
-        const nextSync = {
-          ...sync,
-          pending,
-          error: error instanceof Error ? error.message : "Upload failed",
-        };
-        setSync(nextSync);
-        await persistSyncState(nextSync);
+        await refreshPending(error instanceof Error ? error.message : "Upload failed");
       }
     }
   };
@@ -428,8 +421,7 @@ export default function App() {
       pending: true,
     };
     await commitSettings(next);
-    const pending = countPending(entriesRef.current, next);
-    setSync((current) => ({ ...current, pending }));
+    await refreshPending();
     if (session) {
       const userId = session.user.id;
       if (settingsPushTimer.current) {
@@ -446,21 +438,12 @@ export default function App() {
               pending: false,
             };
             await commitSettings(confirmed);
-            const nextSync = {
-              ...sync,
-              pending: countPending(entriesRef.current, confirmed),
-            };
-            setSync(nextSync);
-            await persistSyncState(nextSync);
+            await refreshPending();
           }
         } catch (error) {
-          const nextSync = {
-            ...sync,
-            pending: countPending(entriesRef.current, latest),
-            error: error instanceof Error ? error.message : "Settings upload failed",
-          };
-          setSync(nextSync);
-          await persistSyncState(nextSync);
+          await refreshPending(
+            error instanceof Error ? error.message : "Settings upload failed"
+          );
         }
       }, 800);
     }

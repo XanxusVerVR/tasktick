@@ -254,9 +254,7 @@ describe("syncAll: entries", () => {
     expect(result.sync).toEqual({ lastSyncedAt: NOW, pending: 0 });
   });
 
-  // Known bug (see refactor review): syncAll writes the server timestamp
-  // straight onto the caller's entry objects. Remove `.fails` once fixed.
-  it.fails("does not mutate the entries passed in", async () => {
+  it("does not mutate the entries passed in", async () => {
     const local = makeEntry({ id: "a", updatedAt: 5, pending: true });
 
     await syncAll(USER, [local], localSettings());
@@ -347,15 +345,9 @@ describe("syncAll: failures", () => {
     expect(result.sync).toEqual({ lastSyncedAt: undefined, pending: 3, error: `${step} broke` });
   };
 
-  it.each(["prune", "pull", "push"] as const)(
-    "returns the local data unchanged when %s fails",
-    failsAt
-  );
-
-  // Known bug: the entry push has already mutated the caller's entries to
-  // pending: false, so a later settings failure under-reports pending.
-  // Same root cause as "does not mutate the entries passed in".
-  it.fails.each(["settingsPull", "settingsPush"] as const)(
+  // settingsPull/settingsPush run after entries were pushed; the local
+  // entries must still come back untouched (and still pending).
+  it.each(["prune", "pull", "push", "settingsPull", "settingsPush"] as const)(
     "returns the local data unchanged when %s fails",
     failsAt
   );

@@ -2,6 +2,9 @@ import type { Settings, SyncState, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 import { supabase } from "./supabase";
 import { retentionCutoffMs } from "./time";
+import { byStartDesc } from "./entries";
+
+type Client = NonNullable<typeof supabase>;
 
 export type EntryRow = {
   id: string;
@@ -75,10 +78,39 @@ export type SyncResult = {
   sync: SyncState;
 };
 
-function pendingCount(entries: WorkEntry[], settings: Settings): number {
+export function countPending(entries: WorkEntry[], settings: Settings): number {
   return (
     entries.filter((entry) => entry.pending).length + (settings.pending ? 1 : 0)
   );
+}
+
+type Versioned = { updatedAt?: number; pending?: boolean };
+
+/**
+ * Should a live (Realtime) remote change be ignored in favour of the local copy?
+ * A pending local edit also wins a tie, since the server hasn't seen it yet.
+ */
+export function keepLocal(local: Versioned, remote: Versioned): boolean {
+  const localTime = local.updatedAt ?? 0;
+  const remoteTime = remote.updatedAt ?? 0;
+  return local.pending ? localTime >= remoteTime : localTime > remoteTime;
+}
+
+async function upsertSettings(
+  client: Client,
+  userId: string,
+  settings: Settings
+): Promise<number> {
+  const { data, error } = await client
+    .from("settings")
+    .upsert(
+      { user_id: userId, data: settingsToData(settings) },
+      { onConflict: "user_id" }
+    )
+    .select("updated_at")
+    .single();
+  if (error) throw error;
+  return Date.parse(data.updated_at as string);
 }
 
 function failure(
@@ -91,7 +123,7 @@ function failure(
     settings,
     sync: {
       lastSyncedAt: undefined,
-      pending: pendingCount(entries, settings),
+      pending: countPending(entries, settings),
       error,
     },
   };
@@ -168,7 +200,7 @@ export async function syncAll(
       });
     }
 
-    merged.sort((a, b) => b.start - a.start);
+    merged.sort(byStartDesc);
 
     const { data: settingsRow, error: settingsPullError } = await supabase
       .from("settings")
@@ -177,44 +209,16 @@ export async function syncAll(
       .maybeSingle();
     if (settingsPullError) throw settingsPullError;
 
+    const row = settingsRow as SettingsRow | null;
+    const remoteTime = row ? Date.parse(row.updated_at) : null;
+    const localTime = localSettings.updatedAt ?? 0;
     let nextSettings = localSettings;
-    if (settingsRow) {
-      const row = settingsRow as SettingsRow;
-      const remoteTime = Date.parse(row.updated_at);
-      if (remoteTime > (localSettings.updatedAt ?? 0)) {
-        nextSettings = dataToSettings(row.data, remoteTime);
-      } else if (
-        (localSettings.updatedAt ?? 0) > remoteTime ||
-        localSettings.pending
-      ) {
-        const { data: pushedSettings, error: settingsPushError } = await supabase
-          .from("settings")
-          .upsert(
-            { user_id: userId, data: settingsToData(localSettings) },
-            { onConflict: "user_id" }
-          )
-          .select("updated_at")
-          .single();
-        if (settingsPushError) throw settingsPushError;
-        nextSettings = {
-          ...localSettings,
-          updatedAt: Date.parse(pushedSettings.updated_at as string),
-          pending: false,
-        };
-      }
-    } else {
-      const { data: pushedSettings, error: settingsPushError } = await supabase
-        .from("settings")
-        .upsert(
-          { user_id: userId, data: settingsToData(localSettings) },
-          { onConflict: "user_id" }
-        )
-        .select("updated_at")
-        .single();
-      if (settingsPushError) throw settingsPushError;
+    if (row && remoteTime !== null && remoteTime > localTime) {
+      nextSettings = dataToSettings(row.data, remoteTime);
+    } else if (remoteTime === null || localTime > remoteTime || localSettings.pending) {
       nextSettings = {
         ...localSettings,
-        updatedAt: Date.parse(pushedSettings.updated_at as string),
+        updatedAt: await upsertSettings(supabase, userId, localSettings),
         pending: false,
       };
     }
@@ -224,7 +228,7 @@ export async function syncAll(
       settings: nextSettings,
       sync: {
         lastSyncedAt: Date.now(),
-        pending: pendingCount(merged, nextSettings),
+        pending: countPending(merged, nextSettings),
       },
     };
   } catch (error) {
@@ -255,14 +259,56 @@ export async function pushSettings(
   settings: Settings
 ): Promise<number | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("settings")
-    .upsert(
-      { user_id: userId, data: settingsToData(settings) },
-      { onConflict: "user_id" }
-    )
-    .select("updated_at")
-    .single();
-  if (error) throw error;
-  return Date.parse(data.updated_at as string);
+  return upsertSettings(supabase, userId, settings);
+}
+
+export type ReconcileInput = {
+  /** what was handed to syncAll */
+  snapshotEntries: WorkEntry[];
+  snapshotSettings: Settings;
+  /** local state now, after syncAll resolved (may include edits made meanwhile) */
+  currentEntries: WorkEntry[];
+  currentSettings: Settings;
+  result: SyncResult;
+};
+
+/**
+ * Fold a finished syncAll result into the current local state. Anything
+ * edited locally while the sync was in flight wins if it is still pending
+ * or at least as new as the synced copy.
+ */
+export function reconcileSync(input: ReconcileInput): {
+  entries: WorkEntry[];
+  settings: Settings;
+} {
+  const { snapshotEntries, snapshotSettings, currentEntries, currentSettings, result } =
+    input;
+
+  const snapshotById = new Map(snapshotEntries.map((e) => [e.id, e]));
+  const mergedById = new Map(result.entries.map((e) => [e.id, e]));
+  for (const local of currentEntries) {
+    const before = snapshotById.get(local.id);
+    const changedDuringSync =
+      !before ||
+      before.updatedAt !== local.updatedAt ||
+      before.pending !== local.pending ||
+      before.deleted !== local.deleted;
+    if (!changedDuringSync) continue;
+    const synced = mergedById.get(local.id);
+    if (local.pending || !synced || local.updatedAt >= synced.updatedAt) {
+      mergedById.set(local.id, local);
+    }
+  }
+
+  const settingsChangedDuringSync =
+    currentSettings.updatedAt !== snapshotSettings.updatedAt ||
+    currentSettings.pending !== snapshotSettings.pending;
+  const settings =
+    settingsChangedDuringSync &&
+    (currentSettings.pending ||
+      (currentSettings.updatedAt ?? 0) >= (result.settings.updatedAt ?? 0))
+      ? currentSettings
+      : result.settings;
+
+  return { entries: [...mergedById.values()].sort(byStartDesc), settings };
 }

@@ -52,10 +52,47 @@ console.log(
   await page2.evaluate(() => document.documentElement.getAttribute("data-theme"))
 );
 
+const gmt8 = new Date(Date.now() + 8 * 3600000);
+const todayKey = `${gmt8.getUTCFullYear()}-${String(gmt8.getUTCMonth() + 1).padStart(2, "0")}-${String(gmt8.getUTCDate()).padStart(2, "0")}`;
+const backup = {
+  exportedAt: `${todayKey} 08:00:00`,
+  entries: [
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      title: "Live imported backup",
+      category: "Project B",
+      tags: [],
+      start: `${todayKey} 08:00:00`,
+      end: `${todayKey} 09:00:00`,
+      note: null,
+      deleted: false,
+    },
+  ],
+};
+await page1.locator("input[type=file]").setInputFiles({
+  name: "tasktick-backup.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(backup)),
+});
+await page1.waitForTimeout(1000);
+console.log(
+  "live import message:",
+  await page1
+    .locator(".card")
+    .filter({ hasText: "Backup" })
+    .locator(".muted.small")
+    .innerText()
+);
+await page1.getByRole("button", { name: "History" }).click();
+await page1.waitForTimeout(500);
+console.log(
+  "live imported entry:",
+  await page1.locator(".entry-row").filter({ hasText: "Live imported backup" }).count()
+);
+
 await page1.getByRole("button", { name: "Summary" }).click();
 await page1.waitForTimeout(1200);
 console.log("summary rows:", await page1.locator(".summary-row").count());
-console.log("canvases:", await page1.locator("canvas").count());
-console.log("errors:", errors.length ? errors.join("\n") : "none");
+console.log("canvases:", await page1.locator("canvas").count());console.log("errors:", errors.length ? errors.join("\n") : "none");
 console.log("email:", email);
 await browser.close();

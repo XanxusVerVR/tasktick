@@ -13,11 +13,12 @@ function fmtElapsed(ms: number): string {
 
 type Props = {
   running: Running | null;
+  readOnly?: boolean;
   onStart: () => void;
   onStop: (endMs: number) => void;
 };
 
-export function TimerView({ running, onStart, onStop }: Props) {
+export function TimerView({ running, readOnly = false, onStart, onStop }: Props) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -40,9 +41,10 @@ export function TimerView({ running, onStart, onStop }: Props) {
         type="button"
         className={`timer-big${running ? " stop" : ""}`}
         onClick={() => (running ? onStop(Date.now()) : onStart())}
+        disabled={readOnly}
       >
         <strong>{fmtElapsed(elapsed)}</strong>
-        <small>{running ? "Stop" : "Start"}</small>
+        <small>{readOnly ? "View only" : running ? "Stop" : "Start"}</small>
       </button>
 
       {running && (
@@ -53,6 +55,10 @@ export function TimerView({ running, onStart, onStop }: Props) {
 
       {isLong && (
         <div className="hint">Still tracking? It has been over 4 hours.</div>
+      )}
+
+      {readOnly && (
+        <div className="hint">Read-only on this device; edits are disabled.</div>
       )}
     </div>
   );

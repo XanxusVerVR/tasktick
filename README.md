@@ -79,9 +79,9 @@ The app runs standalone (no Safari chrome), keeps working offline, and syncs via
 
 ## Status
 
-- **v1 complete (2026-12-02).** v2 items not started.
+- **v1 complete (2026-12-02); v2 partly done.** Category chart, today's digest and device-local read-only are live; Web Push remains.
 - Database schema, RLS, triggers, indexes, Realtime publication are set up and verified.
-- App implemented: auth, timer (restores after reload), entry editor, add-past-entry, today/history with search and per-day summary links, summaries (day/week/month/90-day), settings, theme, offline queue, cloud sync with live Realtime updates, JSON/CSV export and JSON import.
+- App implemented: auth, timer (restores after reload), entry editor, add-past-entry, today/history with search and per-day summary links, summaries (day/week/month/90-day) with category-share chart, auto-generated today's digest, settings, theme, per-device read-only mode, offline queue, cloud sync with live Realtime updates, JSON/CSV export and JSON import.
 - PWA manifest, icons, service worker generated.
-- Lint and build pass; Playwright smoke test passes (timer restore, backfill, editor, history search, day-summary jump, JSON import, live cross-device updates, charts, 90-day navigation, merge-by-category expansion, offline queue, 390 px no horizontal overflow).
+- Lint and build pass; Playwright smoke test passes (timer restore, backfill, editor, history search, day-summary jump, JSON import, today's digest, category chart, read-only mode, live cross-device updates, charts, 90-day navigation, merge-by-category expansion, offline queue, 390 px no horizontal overflow).
 - Deploy workflow runs on push to `main`; app is live at `https://XanxusVerVR.github.io/tasktick/`.

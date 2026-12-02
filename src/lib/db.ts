@@ -7,6 +7,7 @@ const SETTINGS_KEY = "tasktick:settings";
 const SYNC_KEY = "tasktick:sync";
 const RUNNING_KEY = "tasktick-running";
 const THEME_KEY = "tasktick-theme";
+const READ_ONLY_KEY = "tasktick-readonly";
 
 export async function loadEntries(): Promise<WorkEntry[]> {
   return ((await get<WorkEntry[]>(ENTRIES_KEY)) ?? []).filter(
@@ -52,6 +53,23 @@ export function persistRunning(running: Running | null): void {
     else localStorage.removeItem(RUNNING_KEY);
   } catch {
     // storage may be unavailable (private mode); timer still works in memory
+  }
+}
+
+export function loadReadOnly(): boolean {
+  try {
+    return localStorage.getItem(READ_ONLY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function persistReadOnly(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(READ_ONLY_KEY, "1");
+    else localStorage.removeItem(READ_ONLY_KEY);
+  } catch {
+    // ignore
   }
 }
 

@@ -10,6 +10,8 @@ type Props = {
   entries: WorkEntry[];
   sync: SyncState;
   email: string;
+  readOnly: boolean;
+  onReadOnlyChange: (value: boolean) => void;
   onSettingsChange: (patch: Partial<Settings>) => void;
   onImport: (entries: WorkEntry[]) => void;
   onSyncNow: () => void;
@@ -21,6 +23,8 @@ export function SettingsView({
   entries,
   sync,
   email,
+  readOnly,
+  onReadOnlyChange,
   onSettingsChange,
   onImport,
   onSyncNow,
@@ -66,6 +70,22 @@ export function SettingsView({
 
   return (
     <div className="stack">
+      <div className="card">
+        <div className="chart-title">Device</div>
+        <div className="switchline">
+          <span>Read-only on this device</span>
+          <button
+            type="button"
+            className={`switch${readOnly ? " on" : ""}`}
+            aria-pressed={readOnly}
+            onClick={() => onReadOnlyChange(!readOnly)}
+          />
+        </div>
+        <div className="muted small">
+          Local to this device; not synced. Viewing, copying and exporting still work.
+        </div>
+      </div>
+
       <div className="card">
         <div className="chart-title">Category: {settings.categoryName}</div>
         <div className="field">
@@ -211,6 +231,7 @@ export function SettingsView({
             type="button"
             className="btn ghost"
             onClick={() => fileInput.current?.click()}
+            disabled={readOnly}
           >
             Import JSON
           </button>

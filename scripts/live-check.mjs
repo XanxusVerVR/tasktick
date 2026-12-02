@@ -93,6 +93,11 @@ console.log(
 await page1.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page1.waitForTimeout(1200);
 console.log("summary rows:", await page1.locator(".summary-row").count());
-console.log("canvases:", await page1.locator("canvas").count());console.log("errors:", errors.length ? errors.join("\n") : "none");
+console.log("canvases:", await page1.locator("canvas").count());
+console.log(
+  "category share chart:",
+  await page1.locator(".chart-title").filter({ hasText: "Category share" }).count()
+);
+console.log("errors:", errors.length ? errors.join("\n") : "none");
 console.log("email:", email);
 await browser.close();

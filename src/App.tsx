@@ -11,10 +11,12 @@ import { supabase } from "./lib/supabase";
 import {
   applyTheme,
   loadEntries,
+  loadReadOnly,
   loadRunning,
   loadSettings,
   loadSyncState,
   persistEntries,
+  persistReadOnly,
   persistRunning,
   persistSettings,
   persistSyncState,
@@ -57,6 +59,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("today");
   const [summaryDay, setSummaryDay] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorDraft | null>(null);
+  const [readOnly, setReadOnly] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   const entriesRef = useRef<WorkEntry[]>([]);
@@ -156,6 +159,7 @@ export default function App() {
       setEntries(storedEntries);
       setSettings(storedSettings);
       setRunning(loadRunning());
+      setReadOnly(loadReadOnly());
       setSync(storedSync);
       applyTheme(storedSettings.theme);
       bootedRef.current = true;
@@ -303,6 +307,11 @@ export default function App() {
     setTab("summary");
   };
 
+  const changeReadOnly = (value: boolean) => {
+    setReadOnly(value);
+    persistReadOnly(value);
+  };
+
   const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
     await commitEntries(next);
     const pending = countPending(next, settingsRef.current);
@@ -436,9 +445,16 @@ export default function App() {
       <main className="app-main">
         {tab === "today" && (
           <>
-            <TimerView running={running} onStart={startTimer} onStop={stopTimer} />
+            <TimerView
+              running={running}
+              readOnly={readOnly}
+              onStart={startTimer}
+              onStop={stopTimer}
+            />
             <TodayView
               entries={entries}
+              settings={settings}
+              readOnly={readOnly}
               onEdit={(entry) => setEditor({ mode: "edit", entry })}
               onAdd={addPastEntry}
             />
@@ -447,6 +463,7 @@ export default function App() {
         {tab === "history" && (
           <HistoryView
             entries={entries}
+            readOnly={readOnly}
             onEdit={(entry) => setEditor({ mode: "edit", entry })}
             onAdd={addPastEntry}
             onOpenDay={openDaySummary}
@@ -469,6 +486,8 @@ export default function App() {
             entries={entries}
             sync={sync}
             email={session.user.email ?? ""}
+            readOnly={readOnly}
+            onReadOnlyChange={changeReadOnly}
             onSettingsChange={updateSettings}
             onImport={importEntries}
             onSyncNow={() => void runSync(session.user.id)}

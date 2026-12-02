@@ -63,6 +63,10 @@ export function SummaryView({
     [periodEntries, settings.mergeByCategory]
   );
   const chartRows = useMemo(() => topRows(rows, 10), [rows]);
+  const categoryRows = useMemo(
+    () => topRows(groupEntries(periodEntries, true), 10),
+    [periodEntries]
+  );
   const tableRows = useMemo(
     () => (settings.includeNotes ? rows : topRows(rows, 10)),
     [rows, settings.includeNotes]
@@ -261,6 +265,17 @@ export function SummaryView({
             <div className="chart-title">Top work items</div>
             <ItemRankingBar
               rows={chartRows}
+              onSelect={(row) =>
+                setDetail({ title: row.label, entries: row.entries })
+              }
+            />
+          </div>
+
+          <div className="card chart-card">
+            <div className="chart-title">Category share</div>
+            <PieChart
+              rows={categoryRows}
+              theme={settings.theme}
               onSelect={(row) =>
                 setDetail({ title: row.label, entries: row.entries })
               }

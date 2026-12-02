@@ -5,12 +5,19 @@ import { entryCountLabel, normKey } from "../../lib/summary";
 
 type Props = {
   entries: WorkEntry[];
+  readOnly?: boolean;
   onEdit: (entry: WorkEntry) => void;
   onAdd: () => void;
   onOpenDay: (day: string) => void;
 };
 
-export function HistoryView({ entries, onEdit, onAdd, onOpenDay }: Props) {
+export function HistoryView({
+  entries,
+  readOnly = false,
+  onEdit,
+  onAdd,
+  onOpenDay,
+}: Props) {
   const [query, setQuery] = useState("");
   const active = useMemo(
     () => entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start),
@@ -46,7 +53,12 @@ export function HistoryView({ entries, onEdit, onAdd, onOpenDay }: Props) {
     <div className="stack">
       <div className="section-head">
         <span>By date</span>
-        <button type="button" className="btn ghost small" onClick={onAdd}>
+        <button
+          type="button"
+          className="btn ghost small"
+          onClick={onAdd}
+          disabled={readOnly}
+        >
           + Add past entry
         </button>
       </div>
@@ -107,6 +119,7 @@ export function HistoryView({ entries, onEdit, onAdd, onOpenDay }: Props) {
                   type="button"
                   className="entry-row"
                   onClick={() => onEdit(entry)}
+                  disabled={readOnly}
                 >
                   <div className="entry-main">
                     <div className="entry-title">{entry.title}</div>

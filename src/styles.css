@@ -196,6 +196,12 @@ h3 {
   box-shadow: 0 8px 20px rgba(220, 38, 38, 0.3);
 }
 
+.timer-big:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+  cursor: default;
+}
+
 .timer-big strong {
   font-size: 24px;
   letter-spacing: 0.4px;
@@ -242,6 +248,11 @@ h3 {
 
 .entry-row.static {
   cursor: default;
+}
+
+.entry-row:disabled {
+  cursor: default;
+  opacity: 0.75;
 }
 
 .entry-main {

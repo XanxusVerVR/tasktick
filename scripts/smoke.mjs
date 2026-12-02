@@ -131,6 +131,15 @@ await page.locator(".combobox input").fill("Recovered timer");
 await page.getByRole("button", { name: "Save", exact: true }).click();
 await page.waitForTimeout(1500);
 console.log("after recovered save entries:", await page.locator(".entry-row").count());
+console.log(
+  "today digest title:",
+  await page
+    .locator(".card")
+    .filter({ hasText: "Today's digest" })
+    .locator(".summary-box")
+    .innerText()
+    .then((text) => text.split("\n")[0])
+);
 
 await page.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page.waitForTimeout(1200);
@@ -140,6 +149,10 @@ console.log(
   (await page.locator(".summary-box").innerText()).includes("Other")
 );
 console.log("canvases:", await page.locator("canvas").count());
+console.log(
+  "category share chart:",
+  await page.locator(".chart-title").filter({ hasText: "Category share" }).count()
+);
 
 const pie = page.locator("canvas").first();
 const pieBox = await pie.boundingBox();
@@ -288,6 +301,26 @@ console.log(
     .locator(".muted.small")
     .innerText()
 );
+
+await page
+  .locator(".switchline")
+  .filter({ hasText: "Read-only" })
+  .locator(".switch")
+  .click();
+await page.getByRole("button", { name: "Today" }).click();
+await page.waitForTimeout(300);
+console.log("read-only timer disabled:", await page.locator(".timer-big").isDisabled());
+console.log(
+  "read-only add disabled:",
+  await page.getByRole("button", { name: "+ Add past entry" }).isDisabled()
+);
+await page.getByRole("button", { name: "Settings" }).click();
+await page
+  .locator(".switchline")
+  .filter({ hasText: "Read-only" })
+  .locator(".switch")
+  .click();
+
 await page.getByRole("button", { name: "History" }).click();
 await page.waitForTimeout(400);
 console.log(

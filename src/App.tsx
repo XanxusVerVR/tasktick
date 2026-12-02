@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { DEFAULT_SETTINGS } from "./types";
 import type {
@@ -24,9 +24,14 @@ import { TimerView } from "./features/Timer/TimerView";
 import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
 import { HistoryView } from "./features/History/HistoryView";
-import { SummaryView } from "./features/Summary/SummaryView";
 import { SettingsView } from "./features/Settings/SettingsView";
 import { LoginView } from "./features/Auth/LoginView";
+
+const SummaryView = lazy(() =>
+  import("./features/Summary/SummaryView").then((module) => ({
+    default: module.SummaryView,
+  }))
+);
 
 type Tab = "today" | "history" | "summary" | "settings";
 
@@ -378,11 +383,13 @@ export default function App() {
           />
         )}
         {tab === "summary" && (
-          <SummaryView
-            entries={entries}
-            settings={settings}
-            onSettingsChange={updateSettings}
-          />
+          <Suspense fallback={<div className="empty">Loading charts…</div>}>
+            <SummaryView
+              entries={entries}
+              settings={settings}
+              onSettingsChange={updateSettings}
+            />
+          </Suspense>
         )}
         {tab === "settings" && (
           <SettingsView

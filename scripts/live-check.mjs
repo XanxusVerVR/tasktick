@@ -90,7 +90,7 @@ console.log(
   await page1.locator(".entry-row").filter({ hasText: "Live imported backup" }).count()
 );
 
-await page1.getByRole("button", { name: "Summary" }).click();
+await page1.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page1.waitForTimeout(1200);
 console.log("summary rows:", await page1.locator(".summary-row").count());
 console.log("canvases:", await page1.locator("canvas").count());console.log("errors:", errors.length ? errors.join("\n") : "none");

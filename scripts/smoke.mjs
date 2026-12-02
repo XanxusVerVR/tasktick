@@ -102,6 +102,31 @@ await page.waitForTimeout(5000);
 console.log("today entries:", await page.locator(".entry-row").count());
 console.log("today total:", await page.locator(".total-card .big").innerText());
 
+await page.getByRole("button", { name: "+ Add past entry" }).click();
+await page.waitForSelector(".sheet");
+await page.locator(".combobox input").fill("Backfilled task");
+await page.locator(".sheet .field").nth(1).locator("input").fill("Client A");
+await page.getByRole("button", { name: "Save", exact: true }).click();
+await page.waitForTimeout(1500);
+console.log("after backfill entries:", await page.locator(".entry-row").count());
+console.log("after backfill total:", await page.locator(".total-card .big").innerText());
+
+await page.locator(".timer-big").click();
+await page.waitForTimeout(1500);
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector(".app-head h1", { timeout: 15000 });
+await page.waitForTimeout(2500);
+console.log(
+  "running timer restored:",
+  (await page.locator(".timer-big small").innerText()) === "Stop"
+);
+await page.locator(".timer-big").click();
+await page.waitForSelector(".sheet");
+await page.locator(".combobox input").fill("Recovered timer");
+await page.getByRole("button", { name: "Save", exact: true }).click();
+await page.waitForTimeout(1500);
+console.log("after recovered save entries:", await page.locator(".entry-row").count());
+
 await page.getByRole("button", { name: "Summary" }).click();
 await page.waitForTimeout(1200);
 console.log("day summary rows:", await page.locator(".summary-row").count());

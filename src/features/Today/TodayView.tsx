@@ -5,9 +5,10 @@ import { entryCountLabel } from "../../lib/summary";
 type Props = {
   entries: WorkEntry[];
   onEdit: (entry: WorkEntry) => void;
+  onAdd: () => void;
 };
 
-export function TodayView({ entries, onEdit }: Props) {
+export function TodayView({ entries, onEdit, onAdd }: Props) {
   const today = todayKey();
   const todays = entries
     .filter((entry) => !entry.deleted && dayKeyOf(entry.start) === today)
@@ -24,6 +25,9 @@ export function TodayView({ entries, onEdit }: Props) {
 
       <div className="section-head">
         <span>Recent</span>
+        <button type="button" className="btn ghost small" onClick={onAdd}>
+          + Add past entry
+        </button>
       </div>
 
       {todays.length === 0 && <div className="empty">No entries today.</div>}

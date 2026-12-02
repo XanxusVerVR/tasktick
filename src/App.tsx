@@ -77,11 +77,46 @@ export default function App() {
     syncingRef.current = true;
     setSyncing(true);
     try {
-      const result = await syncAll(userId, entriesRef.current, settingsRef.current);
-      await commitEntries(result.entries);
-      await commitSettings(result.settings);
-      setSync(result.sync);
-      await persistSyncState(result.sync);
+      const snapshotEntries = entriesRef.current;
+      const snapshotSettings = settingsRef.current;
+      const result = await syncAll(userId, snapshotEntries, snapshotSettings);
+
+      const snapshotById = new Map(snapshotEntries.map((e) => [e.id, e]));
+      const mergedById = new Map(result.entries.map((e) => [e.id, e]));
+      for (const local of entriesRef.current) {
+        const before = snapshotById.get(local.id);
+        const changedDuringSync =
+          !before ||
+          before.updatedAt !== local.updatedAt ||
+          before.pending !== local.pending ||
+          before.deleted !== local.deleted;
+        if (!changedDuringSync) continue;
+        const synced = mergedById.get(local.id);
+        if (local.pending || !synced || local.updatedAt >= synced.updatedAt) {
+          mergedById.set(local.id, local);
+        }
+      }
+      const merged = [...mergedById.values()].sort((a, b) => b.start - a.start);
+
+      const currentSettings = settingsRef.current;
+      const settingsChangedDuringSync =
+        currentSettings.updatedAt !== snapshotSettings.updatedAt ||
+        currentSettings.pending !== snapshotSettings.pending;
+      const nextSettings =
+        settingsChangedDuringSync &&
+        (currentSettings.pending ||
+          (currentSettings.updatedAt ?? 0) >= (result.settings.updatedAt ?? 0))
+          ? currentSettings
+          : result.settings;
+
+      await commitEntries(merged);
+      await commitSettings(nextSettings);
+      const nextSync = {
+        ...result.sync,
+        pending: countPending(merged, nextSettings),
+      };
+      setSync(nextSync);
+      await persistSyncState(nextSync);
       lastSyncRef.current = Date.now();
     } finally {
       syncingRef.current = false;
@@ -172,6 +207,22 @@ export default function App() {
         tags: [],
         start: current.startedAt,
         end: endMs,
+        updatedAt: 0,
+        pending: true,
+      },
+    });
+  };
+
+  const addPastEntry = () => {
+    const end = Date.now();
+    setEditor({
+      mode: "new",
+      entry: {
+        id: "",
+        title: "",
+        tags: [],
+        start: end - 60 * 60 * 1000,
+        end,
         updatedAt: 0,
         pending: true,
       },
@@ -315,6 +366,7 @@ export default function App() {
             <TodayView
               entries={entries}
               onEdit={(entry) => setEditor({ mode: "edit", entry })}
+              onAdd={addPastEntry}
             />
           </>
         )}
@@ -322,6 +374,7 @@ export default function App() {
           <HistoryView
             entries={entries}
             onEdit={(entry) => setEditor({ mode: "edit", entry })}
+            onAdd={addPastEntry}
           />
         )}
         {tab === "summary" && (

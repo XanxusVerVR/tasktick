@@ -5,9 +5,10 @@ import { entryCountLabel } from "../../lib/summary";
 type Props = {
   entries: WorkEntry[];
   onEdit: (entry: WorkEntry) => void;
+  onAdd: () => void;
 };
 
-export function HistoryView({ entries, onEdit }: Props) {
+export function HistoryView({ entries, onEdit, onAdd }: Props) {
   const active = entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start);
   const byDay = new Map<string, WorkEntry[]>();
   for (const entry of active) {
@@ -22,6 +23,9 @@ export function HistoryView({ entries, onEdit }: Props) {
     <div className="stack">
       <div className="section-head">
         <span>By date</span>
+        <button type="button" className="btn ghost small" onClick={onAdd}>
+          + Add past entry
+        </button>
       </div>
 
       {days.length === 0 && <div className="empty">No entries yet.</div>}

@@ -230,4 +230,5 @@ end $$;
 - PWA：manifest、icons、service worker 已產生
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
+- **v1 已完成（2026-12-02）**：需求清單全部到位；v2（分類統計圖表、每日自動摘要、Mac 唯讀、Web Push）尚未開始
 - 待辦：撤銷 `sbp_` token；可選：輪替 secret key

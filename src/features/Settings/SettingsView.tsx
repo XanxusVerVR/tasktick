@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Settings, SyncState, WorkEntry } from "../../types";
 import { buildTagPool } from "../../lib/suggestions";
-import { downloadFile, toCSV, toJSON } from "../../lib/export";
+import { entryCountLabel } from "../../lib/summary";
+import { downloadFile, parseJSONBackup, toCSV, toJSON } from "../../lib/export";
 import { fmtDateTime } from "../../lib/time";
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
   sync: SyncState;
   email: string;
   onSettingsChange: (patch: Partial<Settings>) => void;
+  onImport: (entries: WorkEntry[]) => void;
   onSyncNow: () => void;
   onSignOut: () => void;
 };
@@ -20,10 +22,13 @@ export function SettingsView({
   sync,
   email,
   onSettingsChange,
+  onImport,
   onSyncNow,
   onSignOut,
 }: Props) {
   const [optionInput, setOptionInput] = useState("");
+  const [importMessage, setImportMessage] = useState("");
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const tagPool = buildTagPool(entries);
 
   const addOption = () => {
@@ -43,6 +48,20 @@ export function SettingsView({
     onSettingsChange({
       categoryOptions: settings.categoryOptions.filter((o) => o !== option),
     });
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const imported = parseJSONBackup(text);
+      onImport(imported);
+      setImportMessage(`Imported ${entryCountLabel(imported.length)}.`);
+    } catch (error) {
+      setImportMessage(
+        error instanceof Error ? `Import failed: ${error.message}` : "Import failed."
+      );
+    }
+    if (fileInput.current) fileInput.current.value = "";
   };
 
   return (
@@ -188,7 +207,25 @@ export function SettingsView({
           >
             Export CSV
           </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => fileInput.current?.click()}
+          >
+            Import JSON
+          </button>
         </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void handleImportFile(file);
+          }}
+        />
+        {importMessage && <div className="muted small">{importMessage}</div>}
       </div>
     </div>
   );

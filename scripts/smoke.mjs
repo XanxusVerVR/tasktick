@@ -252,6 +252,44 @@ await page.screenshot({
   fullPage: true,
 });
 
+const gmt8 = new Date(Date.now() + 8 * 3600000);
+const todayKey = `${gmt8.getUTCFullYear()}-${String(gmt8.getUTCMonth() + 1).padStart(2, "0")}-${String(gmt8.getUTCDate()).padStart(2, "0")}`;
+const backup = {
+  exportedAt: `${todayKey} 08:00:00`,
+  entries: [
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      title: "Imported backup task",
+      category: "Project B",
+      tags: [],
+      start: `${todayKey} 08:00:00`,
+      end: `${todayKey} 09:30:00`,
+      note: "Restored from JSON",
+      deleted: false,
+    },
+  ],
+};
+await page.locator("input[type=file]").setInputFiles({
+  name: "tasktick-backup.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(backup)),
+});
+await page.waitForTimeout(800);
+console.log(
+  "import message:",
+  await page
+    .locator(".card")
+    .filter({ hasText: "Backup" })
+    .locator(".muted.small")
+    .innerText()
+);
+await page.getByRole("button", { name: "History" }).click();
+await page.waitForTimeout(400);
+console.log(
+  "imported entry visible:",
+  await page.locator(".entry-row").filter({ hasText: "Imported backup task" }).count()
+);
+
 await page.getByRole("button", { name: "Summary" }).click();
 await page.waitForTimeout(900);
 await page.screenshot({

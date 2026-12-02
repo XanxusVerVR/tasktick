@@ -59,6 +59,12 @@ Smoke test (requires local Chrome, run `npm run dev` first):
 node scripts/smoke.mjs
 ```
 
+Live check against the deployed site (creates a throwaway account, verifies Realtime sync and charts):
+
+```bash
+node scripts/live-check.mjs
+```
+
 ## Deploy
 
 Pushing to `main` triggers `.github/workflows/deploy.yml`: `npm ci` → `npm run build` → upload `dist` → deploy to GitHub Pages. Build base path is `/tasktick/`.
@@ -74,7 +80,7 @@ The app runs standalone (no Safari chrome), keeps working offline, and syncs via
 ## Status
 
 - Database schema, RLS, triggers and indexes are set up and verified.
-- App implemented: auth, timer (restores after reload), entry editor, add-past-entry, today/history with search, summaries (day/week/month/90-day), settings, theme, offline queue, cloud sync with live Realtime updates.
+- App implemented: auth, timer (restores after reload), entry editor, add-past-entry, today/history with search, summaries (day/week/month/90-day), settings, theme, offline queue, cloud sync with live Realtime updates, JSON/CSV export and JSON import.
 - PWA manifest, icons, service worker generated.
 - Lint and build pass; Playwright smoke test passes (timer restore, backfill, editor, history search, live cross-device updates, charts, 90-day navigation, merge-by-category expansion, offline queue, 390 px no horizontal overflow).
 - Deploy workflow runs on push to `main`; app is live at `https://XanxusVerVR.github.io/tasktick/`.

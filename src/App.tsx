@@ -288,6 +288,15 @@ export default function App() {
     });
   };
 
+  const importEntries = async (imported: WorkEntry[]) => {
+    const byId = new Map(entriesRef.current.map((entry) => [entry.id, entry]));
+    for (const entry of imported) byId.set(entry.id, entry);
+    const next = [...byId.values()].sort((a, b) => b.start - a.start);
+    await commitEntries(next);
+    refreshPending();
+    if (session) void runSync(session.user.id);
+  };
+
   const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
     await commitEntries(next);
     const pending = countPending(next, settingsRef.current);
@@ -452,6 +461,7 @@ export default function App() {
             sync={sync}
             email={session.user.email ?? ""}
             onSettingsChange={updateSettings}
+            onImport={importEntries}
             onSyncNow={() => void runSync(session.user.id)}
             onSignOut={signOut}
           />

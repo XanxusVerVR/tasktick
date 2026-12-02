@@ -258,7 +258,7 @@ select cron.schedule(
 
 - [x] 把 Site URL 改成 GitHub Pages 網址（2026-12-02 由使用者在 Dashboard → Authentication → URL Configuration 完成；`sbp_` token 缺 `auth_config_read`／`auth_config_write`，API 無法讀寫此設定）
 - [x] 建置完成後撤銷 `sbp_...` token（2026-12-03 由使用者在 Dashboard → Access Tokens → Delete 刪除；以舊 token 呼叫 Management API 回 `401 Invalid access token`）
-- [ ] 上線前考慮輪替 secret key（它曾在 API 回應中出現）
+- [x] 輪替 secret key（它曾在 API 回應中出現）：2026-12-03 由使用者在 Dashboard → API Keys 刪除舊 secret key；App 只用 publishable key，功能不受影響
 - [x] **token 值不寫入任何本機檔案**（含本文件、`~/.tasktick/`、`.env`）
 - [x] secret key 不進 repo；只有 publishable key 可進 `.env`
 - [x] `.env` 要列入 `.gitignore`
@@ -274,4 +274,4 @@ select cron.schedule(
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過；live-check 驗證 Category share 與 canvases 3
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
 - **v1 已完成（2026-12-02）**：需求清單全部到位；**v2 已完成（2026-12-03）**：分類統計圖表、每日自動摘要、Mac 唯讀、忘記結束防護（改為 8 小時自動停止，不做 Web Push）、2 年資料保留
-- 待辦：可選輪替 secret key（曾在 API 回應中出現；App 未使用）；可選清理 live-check 測試帳號。`sbp_` token 已於 2026-12-03 撤銷並驗證失效。
+- 待辦：可選清理 live-check 測試帳號。`sbp_` token 與 secret key 皆已於 2026-12-03 撤銷／刪除；撤銷後 Auth health 仍回 `200`，App 使用 publishable key 不受影響。

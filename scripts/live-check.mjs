@@ -58,7 +58,7 @@ const backup = {
   exportedAt: `${todayKey} 08:00:00`,
   entries: [
     {
-      id: "22222222-2222-4222-8222-222222222222",
+      id: crypto.randomUUID(),
       title: "Live imported backup",
       category: "Project B",
       tags: [],

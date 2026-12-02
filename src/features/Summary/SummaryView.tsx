@@ -26,14 +26,23 @@ import { ItemRankingBar } from "./ItemRankingBar";
 type Props = {
   entries: WorkEntry[];
   settings: Settings;
+  initialDay?: string;
   onSettingsChange: (patch: Partial<Settings>) => void;
 };
 
 type DetailState = { title: string; entries: WorkEntry[] } | null;
 
-export function SummaryView({ entries, settings, onSettingsChange }: Props) {
+export function SummaryView({
+  entries,
+  settings,
+  initialDay,
+  onSettingsChange,
+}: Props) {
   const [period, setPeriod] = useState<PeriodType>("day");
-  const [cursor, setCursor] = useState<PeriodCursor>(defaultCursors);
+  const [cursor, setCursor] = useState<PeriodCursor>(() => ({
+    ...defaultCursors(),
+    ...(initialDay ? { day: initialDay } : {}),
+  }));
   const [detail, setDetail] = useState<DetailState>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState("");

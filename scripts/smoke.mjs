@@ -13,6 +13,11 @@ page.on("console", (message) => {
   if (message.type() === "error") errors.push(`console: ${message.text()}`);
 });
 page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+page.on("response", (response) => {
+  if (response.status() >= 400) {
+    console.log("bad response:", response.status(), response.url());
+  }
+});
 
 await page.goto("http://127.0.0.1:5173/", { waitUntil: "networkidle" });
 await page.getByRole("button", { name: "Create account" }).first().click();
@@ -127,7 +132,7 @@ await page.getByRole("button", { name: "Save", exact: true }).click();
 await page.waitForTimeout(1500);
 console.log("after recovered save entries:", await page.locator(".entry-row").count());
 
-await page.getByRole("button", { name: "Summary" }).click();
+await page.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page.waitForTimeout(1200);
 console.log("day summary rows:", await page.locator(".summary-row").count());
 console.log(
@@ -258,7 +263,7 @@ const backup = {
   exportedAt: `${todayKey} 08:00:00`,
   entries: [
     {
-      id: "11111111-1111-4111-8111-111111111111",
+      id: crypto.randomUUID(),
       title: "Imported backup task",
       category: "Project B",
       tags: [],
@@ -290,7 +295,7 @@ console.log(
   await page.locator(".entry-row").filter({ hasText: "Imported backup task" }).count()
 );
 
-await page.getByRole("button", { name: "Summary" }).click();
+await page.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page.waitForTimeout(900);
 await page.screenshot({
   path: "/private/var/folders/rc/330nryrd4rvd3z09cmv0r1vm0000gn/T/opencode/tasktick-summary.png",
@@ -346,6 +351,20 @@ console.log(
   "history search cleared:",
   await second.locator(".entry-row").count()
 );
+
+const firstDayLabel = (await second.locator(".day-link").first().innerText())
+  .replace("›", "")
+  .trim();
+await second.locator(".day-link").first().click();
+await second.waitForTimeout(1000);
+console.log(
+  "day link summary:",
+  firstDayLabel,
+  "->",
+  await second.locator(".range-nav .mid small").innerText()
+);
+await second.getByRole("button", { name: "History" }).click();
+await second.waitForTimeout(400);
 
 await page.locator(".tabs button").filter({ hasText: "Today" }).click();
 await page.getByRole("button", { name: "+ Add past entry" }).click();

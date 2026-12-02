@@ -7,9 +7,10 @@ type Props = {
   entries: WorkEntry[];
   onEdit: (entry: WorkEntry) => void;
   onAdd: () => void;
+  onOpenDay: (day: string) => void;
 };
 
-export function HistoryView({ entries, onEdit, onAdd }: Props) {
+export function HistoryView({ entries, onEdit, onAdd, onOpenDay }: Props) {
   const [query, setQuery] = useState("");
   const active = useMemo(
     () => entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start),
@@ -87,7 +88,14 @@ export function HistoryView({ entries, onEdit, onAdd }: Props) {
         return (
           <div key={day} className="day-block">
             <div className="day-head">
-              <span className="day-date">{day}</span>
+              <button
+                type="button"
+                className="day-date day-link"
+                aria-label={`Open daily summary for ${day}`}
+                onClick={() => onOpenDay(day)}
+              >
+                {day} ›
+              </button>
               <span className="day-sum">
                 {fmtDuration(total)} · {entryCountLabel(list.length)}
               </span>

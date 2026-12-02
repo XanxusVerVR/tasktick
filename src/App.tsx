@@ -55,6 +55,7 @@ export default function App() {
   const [sync, setSync] = useState<SyncState>({ pending: 0 });
   const [session, setSession] = useState<Session | null>(null);
   const [tab, setTab] = useState<Tab>("today");
+  const [summaryDay, setSummaryDay] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorDraft | null>(null);
   const [syncing, setSyncing] = useState(false);
 
@@ -297,6 +298,11 @@ export default function App() {
     if (session) void runSync(session.user.id);
   };
 
+  const openDaySummary = (day: string) => {
+    setSummaryDay(day);
+    setTab("summary");
+  };
+
   const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
     await commitEntries(next);
     const pending = countPending(next, settingsRef.current);
@@ -443,13 +449,16 @@ export default function App() {
             entries={entries}
             onEdit={(entry) => setEditor({ mode: "edit", entry })}
             onAdd={addPastEntry}
+            onOpenDay={openDaySummary}
           />
         )}
         {tab === "summary" && (
           <Suspense fallback={<div className="empty">Loading charts…</div>}>
             <SummaryView
+              key={summaryDay ?? "auto"}
               entries={entries}
               settings={settings}
+              initialDay={summaryDay ?? undefined}
               onSettingsChange={updateSettings}
             />
           </Suspense>
@@ -474,7 +483,10 @@ export default function App() {
             key={item.id}
             type="button"
             className={tab === item.id ? "active" : ""}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              setSummaryDay(null);
+              setTab(item.id);
+            }}
           >
             <em>{item.icon}</em>
             {item.label}

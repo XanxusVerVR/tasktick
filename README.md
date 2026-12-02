@@ -51,11 +51,20 @@ Production build reads `.env.production` (committed; contains only the publishab
 npm install
 npm run dev     # http://localhost:5173
 npm run lint    # oxlint
-npm test        # vitest unit tests for src/lib
+npm test        # vitest unit tests
 npm run build   # tsc -b && vite build
 ```
 
-Unit tests live next to the code (`src/lib/*.test.ts`) and run in CI before every deploy. `npm run test:watch` re-runs them on change.
+Unit tests live next to the code (`src/**/*.test.ts`) and run in CI before every deploy. `npm run test:watch` re-runs them on change.
+
+UI check (requires local Chrome; also runs in CI after the build):
+
+```bash
+npm run build && npm run test:ui                       # the production build, via vite preview
+node scripts/ui-check.mjs --url http://127.0.0.1:5173/ # or a running dev server
+```
+
+It signs in with a fake session and answers every Supabase request from memory, so it needs no account and never touches the real project; any request leaving the machine fails the check. Use the smoke and live checks below when you need the real backend.
 
 Smoke test (requires local Chrome, run `npm run dev` first):
 

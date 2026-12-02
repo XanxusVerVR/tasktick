@@ -1,6 +1,7 @@
+import { useMemo, useState } from "react";
 import type { WorkEntry } from "../../types";
 import { dayKeyOf, fmtDuration, fmtDate, fmtTime } from "../../lib/time";
-import { entryCountLabel } from "../../lib/summary";
+import { entryCountLabel, normKey } from "../../lib/summary";
 
 type Props = {
   entries: WorkEntry[];
@@ -9,9 +10,30 @@ type Props = {
 };
 
 export function HistoryView({ entries, onEdit, onAdd }: Props) {
-  const active = entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start);
+  const [query, setQuery] = useState("");
+  const active = useMemo(
+    () => entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start),
+    [entries]
+  );
+
+  const needle = normKey(query);
+  const matches = useMemo(() => {
+    if (!needle) return active;
+    return active.filter((entry) => {
+      const haystack = [
+        entry.title,
+        entry.category ?? "",
+        entry.note ?? "",
+        ...(entry.tags ?? []),
+      ]
+        .map(normKey)
+        .join("\u0000");
+      return haystack.includes(needle);
+    });
+  }, [active, needle]);
+
   const byDay = new Map<string, WorkEntry[]>();
-  for (const entry of active) {
+  for (const entry of matches) {
     const key = dayKeyOf(entry.start);
     const list = byDay.get(key) ?? [];
     list.push(entry);
@@ -28,7 +50,37 @@ export function HistoryView({ entries, onEdit, onAdd }: Props) {
         </button>
       </div>
 
-      {days.length === 0 && <div className="empty">No entries yet.</div>}
+      <div className="history-search">
+        <input
+          className="input"
+          type="search"
+          value={query}
+          placeholder="Search work name, category, tag or note"
+          aria-label="Search entries"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => setQuery("")}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {query && (
+        <div className="muted small">
+          {entryCountLabel(matches.length)} match "{query.trim()}".
+        </div>
+      )}
+
+      {days.length === 0 && (
+        <div className="empty">
+          {active.length === 0 ? "No entries yet." : "No matching entries."}
+        </div>
+      )}
 
       {days.map(([day, list]) => {
         const total = list.reduce((sum, entry) => sum + (entry.end - entry.start), 0);

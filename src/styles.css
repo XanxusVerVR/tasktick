@@ -284,6 +284,16 @@ h3 {
   margin-bottom: 8px;
 }
 
+.history-search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.history-search .input {
+  flex: 1;
+}
+
 .day-head {
   display: flex;
   justify-content: space-between;

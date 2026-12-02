@@ -297,6 +297,17 @@ console.log(
   "second device history entries:",
   await second.locator(".entry-row").count()
 );
+const historyAll = await second.locator(".entry-row").count();
+await second.locator(".history-search input").fill("deck");
+await second.waitForTimeout(300);
+const historyFiltered = await second.locator(".entry-row").count();
+console.log("history search deck:", historyAll, "->", historyFiltered);
+await second.locator(".history-search input").fill("");
+await second.waitForTimeout(300);
+console.log(
+  "history search cleared:",
+  await second.locator(".entry-row").count()
+);
 console.log(
   "second device sync:",
   (await second.locator(".sync-badge").innerText())

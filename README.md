@@ -51,8 +51,11 @@ Production build reads `.env.production` (committed; contains only the publishab
 npm install
 npm run dev     # http://localhost:5173
 npm run lint    # oxlint
+npm test        # vitest unit tests for src/lib
 npm run build   # tsc -b && vite build
 ```
+
+Unit tests live next to the code (`src/lib/*.test.ts`) and run in CI before every deploy. `npm run test:watch` re-runs them on change.
 
 Smoke test (requires local Chrome, run `npm run dev` first):
 

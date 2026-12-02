@@ -274,4 +274,4 @@ select cron.schedule(
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過；live-check 驗證 Category share 與 canvases 3
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
 - **v1 已完成（2026-12-02）**：需求清單全部到位；**v2 已完成（2026-12-03）**：分類統計圖表、每日自動摘要、Mac 唯讀、忘記結束防護（改為 8 小時自動停止，不做 Web Push）、2 年資料保留
-- 待辦：可選清理 live-check 測試帳號。`sbp_` token 與 secret key 皆已於 2026-12-03 撤銷／刪除；撤銷後 Auth health 仍回 `200`，App 使用 publishable key 不受影響。
+- 待辦：無。`sbp_` token 與 secret key 皆已於 2026-12-03 撤銷／刪除；`tasktick-ui-*`／`tasktick-live-*` 測試帳號已於同日清除。撤銷後 Auth health 仍回 `200`，App 使用 publishable key 不受影響。

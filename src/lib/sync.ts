@@ -1,6 +1,7 @@
 import type { Settings, SyncState, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 import { supabase } from "./supabase";
+import { retentionCutoffMs } from "./time";
 
 export type EntryRow = {
   id: string;
@@ -104,6 +105,15 @@ export async function syncAll(
   if (!supabase) return failure(localEntries, localSettings, "Supabase not configured");
 
   try {
+    const cutoff = retentionCutoffMs();
+    const { error: pruneError } = await supabase
+      .from("entries")
+      .delete()
+      .eq("user_id", userId)
+      .lt("start_at", new Date(cutoff).toISOString());
+    if (pruneError) throw pruneError;
+
+    const keptLocal = localEntries.filter((entry) => entry.start >= cutoff);
     const { data: remoteRows, error: pullError } = await supabase
       .from("entries")
       .select("id,title,category,tags,start_at,end_at,note,updated_at,deleted")
@@ -114,7 +124,7 @@ export async function syncAll(
       rowToEntry(row as EntryRow)
     );
     const remoteById = new Map(remoteEntries.map((entry) => [entry.id, entry]));
-    const localById = new Map(localEntries.map((entry) => [entry.id, entry]));
+    const localById = new Map(keptLocal.map((entry) => [entry.id, entry]));
 
     const merged: WorkEntry[] = [];
     const toPush: WorkEntry[] = [];
@@ -128,7 +138,7 @@ export async function syncAll(
         if (local.updatedAt > remote.updatedAt) toPush.push(local);
       }
     }
-    for (const local of localEntries) {
+    for (const local of keptLocal) {
       if (!remoteById.has(local.id)) {
         merged.push(local);
         toPush.push(local);

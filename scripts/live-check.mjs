@@ -51,6 +51,14 @@ console.log(
   "realtime theme on device2:",
   await page2.evaluate(() => document.documentElement.getAttribute("data-theme"))
 );
+console.log(
+  "live retention card:",
+  await page1
+    .locator(".card")
+    .filter({ hasText: "Data retention" })
+    .innerText()
+    .then((text) => text.replace(/\n/g, " | "))
+);
 
 const gmt8 = new Date(Date.now() + 8 * 3600000);
 const todayKey = `${gmt8.getUTCFullYear()}-${String(gmt8.getUTCMonth() + 1).padStart(2, "0")}-${String(gmt8.getUTCDate()).padStart(2, "0")}`;
@@ -64,6 +72,16 @@ const backup = {
       tags: [],
       start: `${todayKey} 08:00:00`,
       end: `${todayKey} 09:00:00`,
+      note: null,
+      deleted: false,
+    },
+    {
+      id: crypto.randomUUID(),
+      title: "Live old archived",
+      category: "Archive",
+      tags: [],
+      start: "2023-01-01 08:00:00",
+      end: "2023-01-01 09:00:00",
       note: null,
       deleted: false,
     },
@@ -84,10 +102,14 @@ console.log(
     .innerText()
 );
 await page1.getByRole("button", { name: "History" }).click();
-await page1.waitForTimeout(500);
+await page1.waitForTimeout(2500);
 console.log(
   "live imported entry:",
   await page1.locator(".entry-row").filter({ hasText: "Live imported backup" }).count()
+);
+console.log(
+  "live old entry pruned:",
+  await page1.locator(".entry-row").filter({ hasText: "Live old archived" }).count()
 );
 
 await page1.locator(".tabs button").filter({ hasText: "Summary" }).click();

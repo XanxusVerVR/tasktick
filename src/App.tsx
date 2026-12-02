@@ -23,7 +23,7 @@ import {
 } from "./lib/db";
 import { pushEntry, pushSettings, syncAll } from "./lib/sync";
 import { subscribeRealtime } from "./lib/realtime";
-import { AUTO_STOP_MS } from "./lib/time";
+import { AUTO_STOP_MS, retentionCutoffMs } from "./lib/time";
 import { TimerView } from "./features/Timer/TimerView";
 import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
@@ -156,9 +156,14 @@ export default function App() {
         loadSyncState(),
       ]);
       if (!active) return;
-      entriesRef.current = storedEntries;
+      const cutoff = retentionCutoffMs();
+      const keptEntries = storedEntries.filter((entry) => entry.start >= cutoff);
+      if (keptEntries.length !== storedEntries.length) {
+        await persistEntries(keptEntries);
+      }
+      entriesRef.current = keptEntries;
       settingsRef.current = storedSettings;
-      setEntries(storedEntries);
+      setEntries(keptEntries);
       setSettings(storedSettings);
       const storedRunning = loadRunning();
       if (storedRunning && Date.now() - storedRunning.startedAt >= AUTO_STOP_MS) {

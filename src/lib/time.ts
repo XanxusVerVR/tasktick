@@ -96,12 +96,27 @@ export function fromInputDateTime(value: string): number | null {
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
   );
   if (!match) return null;
-  const [, y, m, d, h, mi, s] = match.map(Number);
-  return fromGmt8(y, m, d, h, mi, s ?? 0);
+  const [, y, m, d, h, mi, s] = match;
+  return fromGmt8(
+    Number(y),
+    Number(m),
+    Number(d),
+    Number(h),
+    Number(mi),
+    Number(s ?? 0)
+  );
 }
 
 export function todayKey(): string {
   return dayKeyOf(Date.now());
+}
+
+/** Data retention: keep entries from the last 2 calendar years (GMT+8). */
+export const RETENTION_YEARS = 2;
+
+export function retentionCutoffMs(now = Date.now()): number {
+  const p = partsGmt8(now);
+  return fromGmt8(p.y - RETENTION_YEARS, p.m, p.d);
 }
 
 export function currentWeekStartKey(): string {

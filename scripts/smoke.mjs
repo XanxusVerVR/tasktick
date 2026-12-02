@@ -2,6 +2,8 @@ import { chromium } from "playwright-core";
 
 const email = `tasktick-ui-${Date.now()}@example.com`;
 const password = "TestTick!2345";
+const gmt8 = new Date(Date.now() + 8 * 3600000);
+const todayKey = `${gmt8.getUTCFullYear()}-${String(gmt8.getUTCMonth() + 1).padStart(2, "0")}-${String(gmt8.getUTCDate()).padStart(2, "0")}`;
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({
@@ -25,7 +27,27 @@ await page.locator("form input[type=email]").fill(email);
 await page.locator("form input[type=password]").fill(password);
 await page.locator("form button[type=submit]").click();
 await page.waitForSelector(".app-head h1", { timeout: 15000 });
-await page.waitForTimeout(1500);
+
+// Wait for the first cloud sync before seeding local data, otherwise that sync
+// can overwrite the seeded IndexedDB entries with the pre-seed (empty) state.
+await page.waitForFunction(
+  async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("keyval-store", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("keyval");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const state = await new Promise((resolve, reject) => {
+      const tx = db.transaction("keyval", "readonly");
+      const request = tx.objectStore("keyval").get("tasktick:sync");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return typeof state?.lastSyncedAt === "number";
+  },
+  { timeout: 20000 }
+);
 
 const seeded = await page.evaluate(() => {
   const GMT8 = 8 * 3600000;
@@ -61,7 +83,7 @@ const seeded = await page.evaluate(() => {
   return rows.map(([offset, hours, title, category, tags, note]) => {
     const start =
       offset === 0
-        ? now - hours * 3600000 - 60000
+        ? todayStart + 9 * 3600000
         : todayStart - offset * dayMs + 9 * 3600000;
     const end = start + hours * 3600000;
     return {
@@ -111,8 +133,28 @@ await page.getByRole("button", { name: "+ Add past entry" }).click();
 await page.waitForSelector(".sheet");
 await page.locator(".combobox input").fill("Backfilled task");
 await page.locator(".sheet .field").nth(1).locator("input").fill("Client A");
+const backfillTimes = page.locator(".sheet input[type=datetime-local]");
+await backfillTimes.nth(0).fill(`${todayKey}T09:00:00`);
+await backfillTimes.nth(1).fill(`${todayKey}T10:00:00`);
 await page.getByRole("button", { name: "Save", exact: true }).click();
 await page.waitForTimeout(1500);
+const backfillMinutes = await page.evaluate(async () => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open("keyval-store", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("keyval");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const list = await new Promise((resolve, reject) => {
+    const tx = db.transaction("keyval", "readonly");
+    const request = tx.objectStore("keyval").get("tasktick:entries");
+    request.onsuccess = () => resolve(request.result ?? []);
+    request.onerror = () => reject(request.error);
+  });
+  const entry = list.find((item) => item.title === "Backfilled task");
+  return entry ? Math.round((entry.end - entry.start) / 60000) : 0;
+});
+console.log("backfill saved duration (min):", backfillMinutes);
 console.log("after backfill entries:", await page.locator(".entry-row").count());
 console.log("after backfill total:", await page.locator(".total-card .big").innerText());
 
@@ -297,9 +339,15 @@ await page.screenshot({
   path: "/private/var/folders/rc/330nryrd4rvd3z09cmv0r1vm0000gn/T/opencode/tasktick-settings.png",
   fullPage: true,
 });
+console.log(
+  "retention card:",
+  await page
+    .locator(".card")
+    .filter({ hasText: "Data retention" })
+    .innerText()
+    .then((text) => text.replace(/\n/g, " | "))
+);
 
-const gmt8 = new Date(Date.now() + 8 * 3600000);
-const todayKey = `${gmt8.getUTCFullYear()}-${String(gmt8.getUTCMonth() + 1).padStart(2, "0")}-${String(gmt8.getUTCDate()).padStart(2, "0")}`;
 const backup = {
   exportedAt: `${todayKey} 08:00:00`,
   entries: [
@@ -330,6 +378,29 @@ console.log(
     .innerText()
 );
 
+const oldBackup = {
+  exportedAt: "2023-01-01 09:00:00",
+  entries: [
+    {
+      id: crypto.randomUUID(),
+      title: "Old archived task",
+      category: "Archive",
+      tags: [],
+      start: "2023-01-01 08:00:00",
+      end: "2023-01-01 09:00:00",
+      deleted: false,
+    },
+  ],
+};
+await page.locator("input[type=file]").setInputFiles({
+  name: "tasktick-old-backup.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify(oldBackup)),
+});
+await page.waitForTimeout(1500);
+await page.getByRole("button", { name: "Sync now" }).click();
+await page.waitForTimeout(2500);
+
 await page
   .locator(".switchline")
   .filter({ hasText: "Read-only" })
@@ -354,6 +425,10 @@ await page.waitForTimeout(400);
 console.log(
   "imported entry visible:",
   await page.locator(".entry-row").filter({ hasText: "Imported backup task" }).count()
+);
+console.log(
+  "old entry pruned:",
+  await page.locator(".entry-row").filter({ hasText: "Old archived task" }).count()
 );
 
 await page.locator(".tabs button").filter({ hasText: "Summary" }).click();

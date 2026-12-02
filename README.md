@@ -27,6 +27,7 @@ No custom backend server. The PWA is static on GitHub Pages and talks directly t
 - **PostgREST** for `entries` / `settings` reads and writes
 - **Realtime** (`postgres_changes` filtered by `user_id`) pushes other-device edits live
 - **RLS** (`auth.uid() = user_id`) enforces per-user access
+- **Retention**: only the last 2 calendar years (GMT+8) are kept; sync prunes older rows and a daily `pg_cron` job deletes them in the database
 - Server-side `updated_at` trigger drives last-write-wins sync
 
 So there is no API layer of our own to deploy or maintain; Supabase is the backend-as-a-service.
@@ -79,9 +80,9 @@ The app runs standalone (no Safari chrome), keeps working offline, and syncs via
 
 ## Status
 
-- **v1 complete (2026-12-02); v2 complete (2026-12-02).** Forget-to-stop protection is an 8-hour auto-stop instead of Web Push.
-- Database schema, RLS, triggers, indexes, Realtime publication are set up and verified.
-- App implemented: auth, timer (restores after reload, auto-stops at 8 hours), entry editor, add-past-entry, today/history with search and per-day summary links, summaries (day/week/month/90-day) with category-share chart, auto-generated today's digest, settings, theme, per-device read-only mode, offline queue, cloud sync with live Realtime updates, JSON/CSV export and JSON import.
+- **v1 complete (2026-12-02); v2 complete (2026-12-03).** Forget-to-stop protection is an 8-hour auto-stop instead of Web Push. Data retention keeps the last 2 years.
+- Database schema, RLS, triggers, indexes, Realtime publication and 2-year retention are set up and verified.
+- App implemented: auth, timer (restores after reload, auto-stops at 8 hours), entry editor, add-past-entry, today/history with search and per-day summary links, summaries (day/week/month/90-day) with category-share chart, auto-generated today's digest, settings, theme, per-device read-only mode, offline queue, cloud sync with live Realtime updates, JSON/CSV export, JSON import and 2-year retention cleanup.
 - PWA manifest, icons, service worker generated.
-- Lint and build pass; Playwright smoke test passes (timer restore, 8-hour auto-stop, backfill, editor, history search, day-summary jump, JSON import, today's digest, category chart, read-only mode, live cross-device updates, charts, 90-day navigation, merge-by-category expansion, offline queue, 390 px no horizontal overflow).
+- Lint and build pass; Playwright smoke test passes (timer restore, 8-hour auto-stop, backfill, editor, history search, day-summary jump, JSON import, retention prune, today's digest, category chart, read-only mode, live cross-device updates, charts, 90-day navigation, merge-by-category expansion, offline queue, 390 px no horizontal overflow).
 - Deploy workflow runs on push to `main`; app is live at `https://XanxusVerVR.github.io/tasktick/`.

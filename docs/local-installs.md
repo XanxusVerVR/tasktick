@@ -1,6 +1,6 @@
 # 本機安裝紀錄
 
-最後更新：2026-12-02
+最後更新：2026-12-03
 
 > 規則：開發期間在本機安裝或升級的任何東西，都必須在此追加一列。
 
@@ -12,6 +12,8 @@
 | 2026-12-02 | `playwright-core` | `npm install -D playwright-core` | 1.65.2 | 本機 smoke test（使用系統 Chrome，未下載瀏覽器） |
 | 2026-12-02 | `oxlint` | `npm install -D oxlint` | 1.96.0 | `npm run lint` |
 | 2026-12-02 | PWA icons | `qlmanage -t` ＋ `sips` | — | 由 `public/icons/icon.svg` 產生 PNG；未安裝新工具 |
+
+2026-12-03 未新增本機安裝；資料保留使用的 `pg_cron` 是 Supabase 資料庫端擴充，不是本機工具。
 
 ## 2. 既有環境（非本次安裝）
 

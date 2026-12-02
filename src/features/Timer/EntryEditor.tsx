@@ -69,7 +69,12 @@ export function EntryEditor({
     }
     const start = fromInputDateTime(startInput);
     const end = fromInputDateTime(endInput);
-    if (start === null || end === null) {
+    if (
+      start === null ||
+      end === null ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end)
+    ) {
       setError("Start and end times are required.");
       return;
     }

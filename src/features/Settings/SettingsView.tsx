@@ -3,7 +3,7 @@ import type { Settings, SyncState, WorkEntry } from "../../types";
 import { buildTagPool } from "../../lib/suggestions";
 import { entryCountLabel } from "../../lib/summary";
 import { downloadFile, parseJSONBackup, toCSV, toJSON } from "../../lib/export";
-import { fmtDateTime } from "../../lib/time";
+import { fmtDate, fmtDateTime, retentionCutoffMs } from "../../lib/time";
 
 type Props = {
   settings: Settings;
@@ -199,6 +199,17 @@ export function SettingsView({
         </div>
         <button type="button" className="btn ghost" onClick={onSyncNow}>
           Sync now
+        </button>
+      </div>
+
+      <div className="card">
+        <div className="chart-title">Data retention</div>
+        <div className="sync-line">
+          Keeps entries from the last 2 years (since {fmtDate(retentionCutoffMs())}).
+          Older entries are removed on sync and by a daily database job.
+        </div>
+        <button type="button" className="btn ghost" onClick={onSyncNow}>
+          Clean up now
         </button>
       </div>
 

@@ -183,6 +183,49 @@ end $$;
 - `tags` 用 `text[]`；`settings.data` 用 `jsonb` 存分類選項、theme、merge 開關等。
 - RLS 只給 `authenticated`；`anon` 即使有 grant 也查不到 rows。
 
+### 3.6 資料保留（2 年）SQL（已執行，可重複執行）
+
+```sql
+create extension if not exists pg_cron;
+
+create or replace function public.prune_old_entries()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  removed integer;
+begin
+  delete from public.entries
+  where start_at < (date_trunc('day', now() at time zone 'Asia/Taipei') - interval '2 years') at time zone 'Asia/Taipei';
+  get diagnostics removed = row_count;
+  return removed;
+end;
+$$;
+
+revoke execute on function public.prune_old_entries() from public, anon, authenticated;
+
+select cron.schedule(
+  'tasktick-prune-old-entries',
+  '15 3 * * *',
+  'select public.prune_old_entries();'
+);
+```
+
+- 保留起點：`today - 2 years 00:00:00`（GMT+8）。2026-12-03 時為 `2024-12-03 00:00:00`。
+- `cron.schedule` 使用 UTC；`15 3 * * *` 等於 GMT+8 每日 `11:15`。
+- App 同步時也會對自己的 `user_id` 執行相同條件的刪除，並在本機載入時過濾，因此即使排程未跑，UI 也不會顯示超過 2 年的資料。
+
+**驗證（2026-12-03）**
+
+| 檢查 | 結果 |
+|---|---|
+| `pg_cron` 擴充 | 已安裝（`installed = 1`） |
+| Cron job | `tasktick-prune-old-entries`、`15 3 * * *`、`active = true` |
+| 函式清理測試 | 插入 2024-01-01 測試列 → `prune_old_entries()` 回傳 `removed = 1`，該列已不存在 |
+| 函式權限 | `anon`、`authenticated` 皆無 execute 權限 |
+
 ---
 
 ## 4. 本機環境現況（已存在，沒有新安裝）
@@ -216,19 +259,19 @@ end $$;
 - [x] 把 Site URL 改成 GitHub Pages 網址（2026-12-02 由使用者在 Dashboard → Authentication → URL Configuration 完成；`sbp_` token 缺 `auth_config_read`／`auth_config_write`，API 無法讀寫此設定）
 - [ ] 建置完成後撤銷 `sbp_...` token
 - [ ] 上線前考慮輪替 secret key（它曾在 API 回應中出現）
-- [ ] **token 值不寫入任何本機檔案**（含本文件、`~/.tasktick/`、`.env`）
-- [ ] secret key 不進 repo；只有 publishable key 可進 `.env`
-- [ ] `.env` 要列入 `.gitignore`
+- [x] **token 值不寫入任何本機檔案**（含本文件、`~/.tasktick/`、`.env`）
+- [x] secret key 不進 repo；只有 publishable key 可進 `.env`
+- [x] `.env` 要列入 `.gitignore`
 
 ---
 
 ## 7. 目前進度
 
 - GitHub repo：已 push `main`（docs 初版 ＋ App 實作 commit）
-- Supabase 專案：已建；Auth（Email 啟用、Confirm email 關閉）、DB schema／RLS／trigger／index／Realtime publication 完成並驗證
-- App：auth、timer（重整後恢復、滿 8 小時自動停止）、entry editor、補登、today/history（可搜尋）、摘要（日／週／月／90 天）＋Category share、Today digest、settings／theme、per-device read-only、IndexedDB 快取＋離線佇列、雲端同步＋Realtime
+- Supabase 專案：已建；Auth（Email 啟用、Confirm email 關閉）、DB schema／RLS／trigger／index／Realtime publication／2 年資料保留完成並驗證
+- App：auth、timer（重整後恢復、滿 8 小時自動停止）、entry editor、補登、today/history（可搜尋）、摘要（日／週／月／90 天）＋Category share、Today digest、settings／theme、per-device read-only、IndexedDB 快取＋離線佇列、雲端同步＋Realtime、2 年資料保留清理
 - PWA：manifest、icons、service worker 已產生
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過；live-check 驗證 Category share 與 canvases 3
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
-- **v1 已完成（2026-12-02）**：需求清單全部到位；**v2 已完成（2026-12-02）**：分類統計圖表、每日自動摘要、Mac 唯讀、忘記結束防護（改為 8 小時自動停止，不做 Web Push）
+- **v1 已完成（2026-12-02）**：需求清單全部到位；**v2 已完成（2026-12-03）**：分類統計圖表、每日自動摘要、Mac 唯讀、忘記結束防護（改為 8 小時自動停止，不做 Web Push）、2 年資料保留
 - 待辦：撤銷 `sbp_` token；可選：輪替 secret key

@@ -126,7 +126,7 @@ export async function syncAll(
     const remoteById = new Map(remoteEntries.map((entry) => [entry.id, entry]));
     const localById = new Map(keptLocal.map((entry) => [entry.id, entry]));
 
-    const merged: WorkEntry[] = [];
+    let merged: WorkEntry[] = [];
     const toPush: WorkEntry[] = [];
 
     for (const remote of remoteEntries) {
@@ -159,13 +159,13 @@ export async function syncAll(
           Date.parse(row.updated_at as string),
         ])
       );
-      for (const entry of merged) {
+      // Copy rather than mutate: these may be the caller's (React state) objects.
+      merged = merged.map((entry) => {
         const serverTime = pushedById.get(entry.id);
-        if (serverTime !== undefined) {
-          entry.updatedAt = serverTime;
-          entry.pending = false;
-        }
-      }
+        return serverTime === undefined
+          ? entry
+          : { ...entry, updatedAt: serverTime, pending: false };
+      });
     }
 
     merged.sort((a, b) => b.start - a.start);

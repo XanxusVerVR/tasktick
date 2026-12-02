@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { buildTagPool, buildTitleHistory, filterSuggestions, type TitleSuggestion } from "./suggestions";
+import { DAY_MS, fromGmt8 } from "./time";
+import { makeEntry } from "../test/fixtures";
+
+const now = fromGmt8(2026, 12, 3, 12);
+const daysAgo = (n: number) => now - n * DAY_MS;
+
+describe("buildTitleHistory", () => {
+  it("counts uses per normalized title and ignores deleted or blank entries", () => {
+    const history = buildTitleHistory(
+      [
+        makeEntry({ title: "Docs", start: daysAgo(3) }),
+        makeEntry({ title: " docs ", start: daysAgo(2) }),
+        makeEntry({ title: "Docs", start: daysAgo(1), deleted: true }),
+        makeEntry({ title: "   ", start: daysAgo(1) }),
+      ],
+      now
+    );
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ title: "docs", count: 2, recentCount: 2 });
+  });
+
+  it("takes title and category from the most recent use", () => {
+    const [item] = buildTitleHistory(
+      [
+        makeEntry({ title: "docs", category: "New", start: daysAgo(1) }),
+        makeEntry({ title: "DOCS", category: "Old", start: daysAgo(5) }),
+      ],
+      now
+    );
+    expect(item).toMatchObject({ title: "docs", lastCategory: "New", lastUsedAt: daysAgo(1) });
+  });
+
+  it("uses an empty category when the latest use has none", () => {
+    const [item] = buildTitleHistory([makeEntry({ title: "Docs", start: daysAgo(1) })], now);
+    expect(item.lastCategory).toBe("");
+  });
+
+  it("ranks recent use above total use", () => {
+    const history = buildTitleHistory(
+      [
+        makeEntry({ title: "Old favourite", start: daysAgo(60) }),
+        makeEntry({ title: "Old favourite", start: daysAgo(61) }),
+        makeEntry({ title: "Old favourite", start: daysAgo(62) }),
+        makeEntry({ title: "New thing", start: daysAgo(1) }),
+      ],
+      now
+    );
+    expect(history.map((h) => [h.title, h.count, h.recentCount])).toEqual([
+      ["New thing", 1, 1],
+      ["Old favourite", 3, 0],
+    ]);
+  });
+
+  it("falls back to total count, then last use", () => {
+    const history = buildTitleHistory(
+      [
+        makeEntry({ title: "A", start: daysAgo(40) }),
+        makeEntry({ title: "B", start: daysAgo(41) }),
+        makeEntry({ title: "B", start: daysAgo(42) }),
+        makeEntry({ title: "C", start: daysAgo(35) }),
+      ],
+      now
+    );
+    expect(history.map((h) => h.title)).toEqual(["B", "C", "A"]);
+  });
+});
+
+describe("filterSuggestions", () => {
+  const item = (title: string, recentCount = 0): TitleSuggestion => ({
+    title,
+    count: recentCount,
+    recentCount,
+    lastCategory: "",
+    lastUsedAt: 0,
+  });
+  const history = [
+    item("Code review", 5),
+    item("Review", 1),
+    item("Review notes", 3),
+    item("Lunch", 9),
+  ];
+
+  it("returns the top of the history for an empty query", () => {
+    expect(filterSuggestions(history, "  ", 2)).toEqual(history.slice(0, 2));
+  });
+
+  it("orders exact, then prefix, then substring matches", () => {
+    expect(filterSuggestions(history, "review").map((s) => s.title)).toEqual([
+      "Review",
+      "Review notes",
+      "Code review",
+    ]);
+  });
+
+  it("drops non-matching titles and respects the limit", () => {
+    expect(filterSuggestions(history, "REV", 1).map((s) => s.title)).toEqual(["Review notes"]);
+    expect(filterSuggestions(history, "xyz")).toEqual([]);
+  });
+});
+
+describe("buildTagPool", () => {
+  it("counts tags case-insensitively, keeps first spelling, skips deleted", () => {
+    expect(
+      buildTagPool([
+        makeEntry({ tags: ["Bug", "api"] }),
+        makeEntry({ tags: [" bug ", ""] }),
+        makeEntry({ tags: ["ops"] }),
+        makeEntry({ tags: ["ops", "ops"], deleted: true }),
+      ])
+    ).toEqual([
+      { tag: "Bug", count: 2 },
+      { tag: "api", count: 1 },
+      { tag: "ops", count: 1 },
+    ]);
+  });
+});

@@ -1,6 +1,7 @@
 /** All date math and formatting is fixed to GMT+8 (Asia/Taipei has no DST). */
 export const GMT8_OFFSET_MS = 8 * 60 * 60 * 1000;
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
 
 export type Parts = {
   y: number;
@@ -84,7 +85,8 @@ export function fmtDateTime(ms: number): string {
 }
 
 /** Timer auto-stops after 8 hours to cap runaway sessions. */
-export const AUTO_STOP_MS = 8 * 60 * 60 * 1000;
+export const AUTO_STOP_HOURS = 8;
+export const AUTO_STOP_MS = AUTO_STOP_HOURS * HOUR_MS;
 
 export function toInputDateTime(ms: number): string {
   const p = partsGmt8(ms);
@@ -133,6 +135,15 @@ export function fmtDuration(ms: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${h}h ${pad(m)}m`;
+}
+
+/** Running-timer clock: "1:05:09" (hours not padded, never negative). */
+export function fmtElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h}:${pad(m)}:${pad(s)}`;
 }
 
 export function fmtHours(ms: number): string {

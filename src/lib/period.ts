@@ -17,6 +17,8 @@ import type { PeriodCursor, PeriodType } from "../types";
 export type PeriodRange = {
   start: number;
   end: number;
+  /** short name for the period kind: "Daily", "Weekly", "Monthly", "90-day" */
+  name: string;
   title: string;
   rangeLabel: string;
   isCurrent: boolean;
@@ -37,6 +39,7 @@ export function periodRange(type: PeriodType, cursor: PeriodCursor): PeriodRange
     return {
       start,
       end: start + DAY_MS,
+      name: "Daily",
       title: `Daily summary (${cursor.day})`,
       rangeLabel: cursor.day,
       isCurrent: cursor.day === todayKey(),
@@ -48,6 +51,7 @@ export function periodRange(type: PeriodType, cursor: PeriodCursor): PeriodRange
     return {
       start,
       end,
+      name: "Weekly",
       title: `Weekly summary (${dateRangeLabel(start, end)})`,
       rangeLabel: dateRangeLabel(start, end),
       isCurrent: cursor.week === currentWeekStartKey(),
@@ -59,6 +63,7 @@ export function periodRange(type: PeriodType, cursor: PeriodCursor): PeriodRange
     return {
       start,
       end,
+      name: "Monthly",
       title: `Monthly summary (${cursor.month})`,
       rangeLabel: cursor.month,
       isCurrent: cursor.month === currentMonthKey(),
@@ -69,6 +74,7 @@ export function periodRange(type: PeriodType, cursor: PeriodCursor): PeriodRange
   return {
     start,
     end,
+    name: "90-day",
     title: `90-day summary (${dateRangeLabel(start, end)})`,
     rangeLabel: `${fmtDate(start)} – ${cursor.d90}`,
     isCurrent: cursor.d90 === todayKey(),

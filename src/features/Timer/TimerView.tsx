@@ -1,15 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Running } from "../../types";
-import { fmtDateTime } from "../../lib/time";
+import { AUTO_STOP_HOURS, AUTO_STOP_MS, fmtDateTime, fmtElapsed } from "../../lib/time";
 
-function fmtElapsed(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${h}:${pad(m)}:${pad(s)}`;
-}
+/** Past this, the hint warns that auto-stop is getting close. */
+const LONG_RUN_MS = AUTO_STOP_MS / 2;
 
 type Props = {
   running: Running | null;
@@ -28,7 +22,7 @@ export function TimerView({ running, readOnly = false, onStart, onStop }: Props)
   }, [running]);
 
   const elapsed = running ? now - running.startedAt : 0;
-  const isLong = running !== null && elapsed > 4 * 60 * 60 * 1000;
+  const isLong = running !== null && elapsed > LONG_RUN_MS;
 
   return (
     <div className="card timer-card">
@@ -56,8 +50,8 @@ export function TimerView({ running, readOnly = false, onStart, onStop }: Props)
       {running && (
         <div className="hint">
           {isLong
-            ? "Still tracking? It auto-stops at 8 hours."
-            : "Auto-stops after 8 hours."}
+            ? `Still tracking? It auto-stops at ${AUTO_STOP_HOURS} hours.`
+            : `Auto-stops after ${AUTO_STOP_HOURS} hours.`}
         </div>
       )}
 

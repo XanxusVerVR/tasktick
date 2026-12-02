@@ -141,6 +141,34 @@ console.log(
     .then((text) => text.split("\n")[0])
 );
 
+await page.evaluate(() => {
+  localStorage.setItem(
+    "tasktick-running",
+    JSON.stringify({ startedAt: Date.now() - 8 * 3600000 - 60000 })
+  );
+});
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector(".sheet", { timeout: 15000 });
+console.log(
+  "auto-stop hint:",
+  await page.locator(".sheet .hint").innerText()
+);
+const timeInputs = page.locator(".sheet input[type=datetime-local]");
+const autoStart = await timeInputs.nth(0).inputValue();
+const autoEnd = await timeInputs.nth(1).inputValue();
+console.log(
+  "auto-stop length (min):",
+  Math.round(
+    (new Date(autoEnd).getTime() - new Date(autoStart).getTime()) / 60000
+  )
+);
+await page.locator(".sheet .icon-btn").click();
+await page.waitForTimeout(300);
+console.log(
+  "auto-stop timer idle:",
+  (await page.locator(".timer-big small").innerText()) === "Start"
+);
+
 await page.locator(".tabs button").filter({ hasText: "Summary" }).click();
 await page.waitForTimeout(1200);
 console.log("day summary rows:", await page.locator(".summary-row").count());

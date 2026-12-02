@@ -53,8 +53,12 @@ export function TimerView({ running, readOnly = false, onStart, onStop }: Props)
         </div>
       )}
 
-      {isLong && (
-        <div className="hint">Still tracking? It has been over 4 hours.</div>
+      {running && (
+        <div className="hint">
+          {isLong
+            ? "Still tracking? It auto-stops at 8 hours."
+            : "Auto-stops after 8 hours."}
+        </div>
       )}
 
       {readOnly && (

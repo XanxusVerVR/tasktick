@@ -7,6 +7,7 @@ import { TitleCombobox } from "./TitleCombobox";
 export type EditorDraft = {
   mode: "new" | "edit";
   entry: WorkEntry;
+  autoStopped?: boolean;
 };
 
 type Props = {
@@ -101,6 +102,12 @@ export function EntryEditor({
             ×
           </button>
         </div>
+
+        {draft.autoStopped && (
+          <div className="hint">
+            Timer auto-stopped after 8 hours. Adjust the end time if it actually ended earlier.
+          </div>
+        )}
 
         <div className="field">
           <label>Work name</label>

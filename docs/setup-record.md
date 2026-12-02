@@ -226,9 +226,9 @@ end $$;
 
 - GitHub repo：已 push `main`（docs 初版 ＋ App 實作 commit）
 - Supabase 專案：已建；Auth（Email 啟用、Confirm email 關閉）、DB schema／RLS／trigger／index／Realtime publication 完成並驗證
-- App：auth、timer（重整後恢復）、entry editor、補登、today/history（可搜尋）、摘要（日／週／月／90 天）＋Category share、Today digest、settings／theme、per-device read-only、IndexedDB 快取＋離線佇列、雲端同步＋Realtime
+- App：auth、timer（重整後恢復、滿 8 小時自動停止）、entry editor、補登、today/history（可搜尋）、摘要（日／週／月／90 天）＋Category share、Today digest、settings／theme、per-device read-only、IndexedDB 快取＋離線佇列、雲端同步＋Realtime
 - PWA：manifest、icons、service worker 已產生
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過；live-check 驗證 Category share 與 canvases 3
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
-- **v1 已完成（2026-12-02）**：需求清單全部到位；v2 的分類統計圖表、每日自動摘要、Mac 唯讀已完成，Web Push 尚未開始
+- **v1 已完成（2026-12-02）**：需求清單全部到位；**v2 已完成（2026-12-02）**：分類統計圖表、每日自動摘要、Mac 唯讀、忘記結束防護（改為 8 小時自動停止，不做 Web Push）
 - 待辦：撤銷 `sbp_` token；可選：輪替 secret key

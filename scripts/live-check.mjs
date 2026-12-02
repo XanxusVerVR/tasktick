@@ -98,6 +98,27 @@ console.log(
   "category share chart:",
   await page1.locator(".chart-title").filter({ hasText: "Category share" }).count()
 );
+
+await page1.evaluate(() => {
+  localStorage.setItem(
+    "tasktick-running",
+    JSON.stringify({ startedAt: Date.now() - 8 * 3600000 - 60000 })
+  );
+});
+await page1.reload({ waitUntil: "networkidle" });
+await page1.waitForSelector(".sheet", { timeout: 15000 });
+console.log(
+  "live auto-stop hint:",
+  await page1.locator(".sheet .hint").innerText()
+);
+const liveTimes = page1.locator(".sheet input[type=datetime-local]");
+const liveGap = Math.round(
+  (new Date(await liveTimes.nth(1).inputValue()).getTime() -
+    new Date(await liveTimes.nth(0).inputValue()).getTime()) /
+    60000
+);
+console.log("live auto-stop length (min):", liveGap);
+
 console.log("errors:", errors.length ? errors.join("\n") : "none");
 console.log("email:", email);
 await browser.close();

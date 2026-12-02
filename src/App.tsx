@@ -23,6 +23,7 @@ import {
 } from "./lib/db";
 import { pushEntry, pushSettings, syncAll } from "./lib/sync";
 import { subscribeRealtime } from "./lib/realtime";
+import { AUTO_STOP_MS } from "./lib/time";
 import { TimerView } from "./features/Timer/TimerView";
 import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
@@ -64,6 +65,7 @@ export default function App() {
 
   const entriesRef = useRef<WorkEntry[]>([]);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+  const runningRef = useRef<Running | null>(null);
   const lastSyncRef = useRef(0);
   const settingsPushTimer = useRef<number | undefined>(undefined);
   const bootedRef = useRef(false);
@@ -158,7 +160,26 @@ export default function App() {
       settingsRef.current = storedSettings;
       setEntries(storedEntries);
       setSettings(storedSettings);
-      setRunning(loadRunning());
+      const storedRunning = loadRunning();
+      if (storedRunning && Date.now() - storedRunning.startedAt >= AUTO_STOP_MS) {
+        persistRunning(null);
+        setEditor({
+          mode: "new",
+          autoStopped: true,
+          entry: {
+            id: "",
+            title: "",
+            tags: [],
+            start: storedRunning.startedAt,
+            end: storedRunning.startedAt + AUTO_STOP_MS,
+            updatedAt: 0,
+            pending: true,
+          },
+        });
+      } else {
+        runningRef.current = storedRunning;
+        setRunning(storedRunning);
+      }
       setReadOnly(loadReadOnly());
       setSync(storedSync);
       applyTheme(storedSettings.theme);
@@ -252,8 +273,38 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
+  useEffect(() => {
+    if (!running) return;
+    const check = () => {
+      const current = runningRef.current;
+      if (!current) return;
+      if (Date.now() - current.startedAt < AUTO_STOP_MS) return;
+      runningRef.current = null;
+      setRunning(null);
+      persistRunning(null);
+      setEditor({
+        mode: "new",
+        autoStopped: true,
+        entry: {
+          id: "",
+          title: "",
+          tags: [],
+          start: current.startedAt,
+          end: current.startedAt + AUTO_STOP_MS,
+          updatedAt: 0,
+          pending: true,
+        },
+      });
+    };
+    check();
+    const id = window.setInterval(check, 30_000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
+
   const startTimer = () => {
     const next = { startedAt: Date.now() };
+    runningRef.current = next;
     setRunning(next);
     persistRunning(next);
   };
@@ -261,6 +312,7 @@ export default function App() {
   const stopTimer = (endMs: number) => {
     const current = running;
     if (!current) return;
+    runningRef.current = null;
     setRunning(null);
     persistRunning(null);
     setEditor({

@@ -83,6 +83,9 @@ export function fmtDateTime(ms: number): string {
   return `${fmtDate(ms)} ${fmtTime(ms)}`;
 }
 
+/** Timer auto-stops after 8 hours to cap runaway sessions. */
+export const AUTO_STOP_MS = 8 * 60 * 60 * 1000;
+
 export function toInputDateTime(ms: number): string {
   const p = partsGmt8(ms);
   return `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`;

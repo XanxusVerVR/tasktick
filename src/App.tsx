@@ -21,7 +21,15 @@ import {
   persistSettings,
   persistSyncState,
 } from "./lib/db";
-import { pushEntry, pushSettings, syncAll } from "./lib/sync";
+import {
+  countPending,
+  keepLocal,
+  pushEntry,
+  pushSettings,
+  reconcileSync,
+  syncAll,
+} from "./lib/sync";
+import { upsertEntries } from "./lib/entries";
 import { subscribeRealtime } from "./lib/realtime";
 import { AUTO_STOP_MS, retentionCutoffMs } from "./lib/time";
 import { TimerView } from "./features/Timer/TimerView";
@@ -45,10 +53,6 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "summary", label: "Summary", icon: "📊" },
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
-
-function countPending(entries: WorkEntry[], settings: Settings): number {
-  return entries.filter((entry) => entry.pending).length + (settings.pending ? 1 : 0);
-}
 
 export default function App() {
   const [booted, setBooted] = useState(false);
@@ -110,33 +114,13 @@ export default function App() {
       const snapshotSettings = settingsRef.current;
       const result = await syncAll(userId, snapshotEntries, snapshotSettings);
 
-      const snapshotById = new Map(snapshotEntries.map((e) => [e.id, e]));
-      const mergedById = new Map(result.entries.map((e) => [e.id, e]));
-      for (const local of entriesRef.current) {
-        const before = snapshotById.get(local.id);
-        const changedDuringSync =
-          !before ||
-          before.updatedAt !== local.updatedAt ||
-          before.pending !== local.pending ||
-          before.deleted !== local.deleted;
-        if (!changedDuringSync) continue;
-        const synced = mergedById.get(local.id);
-        if (local.pending || !synced || local.updatedAt >= synced.updatedAt) {
-          mergedById.set(local.id, local);
-        }
-      }
-      const merged = [...mergedById.values()].sort((a, b) => b.start - a.start);
-
-      const currentSettings = settingsRef.current;
-      const settingsChangedDuringSync =
-        currentSettings.updatedAt !== snapshotSettings.updatedAt ||
-        currentSettings.pending !== snapshotSettings.pending;
-      const nextSettings =
-        settingsChangedDuringSync &&
-        (currentSettings.pending ||
-          (currentSettings.updatedAt ?? 0) >= (result.settings.updatedAt ?? 0))
-          ? currentSettings
-          : result.settings;
+      const { entries: merged, settings: nextSettings } = reconcileSync({
+        snapshotEntries,
+        snapshotSettings,
+        currentEntries: entriesRef.current,
+        currentSettings: settingsRef.current,
+        result,
+      });
 
       await commitEntries(merged);
       await commitSettings(nextSettings);
@@ -226,16 +210,8 @@ export default function App() {
     return subscribeRealtime(session.user.id, {
       onEntry: (remote) => {
         const local = entriesRef.current.find((entry) => entry.id === remote.id);
-        if (local) {
-          const localNewer = local.pending
-            ? local.updatedAt >= remote.updatedAt
-            : local.updatedAt > remote.updatedAt;
-          if (localNewer) return;
-        }
-        const next = [
-          ...entriesRef.current.filter((entry) => entry.id !== remote.id),
-          remote,
-        ].sort((a, b) => b.start - a.start);
+        if (local && keepLocal(local, remote)) return;
+        const next = upsertEntries(entriesRef.current, [remote]);
         void (async () => {
           await commitEntries(next);
           await refreshPending();
@@ -250,11 +226,7 @@ export default function App() {
         })();
       },
       onSettings: (remote) => {
-        const local = settingsRef.current;
-        const localNewer = local.pending
-          ? (local.updatedAt ?? 0) >= (remote.updatedAt ?? 0)
-          : (local.updatedAt ?? 0) > (remote.updatedAt ?? 0);
-        if (localNewer) return;
+        if (keepLocal(settingsRef.current, remote)) return;
         void (async () => {
           await commitSettings(remote);
           await refreshPending();
@@ -356,10 +328,7 @@ export default function App() {
   };
 
   const importEntries = async (imported: WorkEntry[]) => {
-    const byId = new Map(entriesRef.current.map((entry) => [entry.id, entry]));
-    for (const entry of imported) byId.set(entry.id, entry);
-    const next = [...byId.values()].sort((a, b) => b.start - a.start);
-    await commitEntries(next);
+    await commitEntries(upsertEntries(entriesRef.current, imported));
     await refreshPending();
     if (session) void runSync(session.user.id);
   };
@@ -396,7 +365,7 @@ export default function App() {
   };
 
   const saveEntry = async (entry: WorkEntry) => {
-    const next = [...entriesRef.current.filter((e) => e.id !== entry.id), entry];
+    const next = upsertEntries(entriesRef.current, [entry]);
     setEditor(null);
     await afterEntryChange(next, entry);
   };

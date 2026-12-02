@@ -3,7 +3,17 @@ import type { Settings, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 import { fromGmt8 } from "./time";
 import { makeEntry } from "../test/fixtures";
-import { dataToSettings, pushEntry, pushSettings, rowToEntry, syncAll } from "./sync";
+import {
+  countPending,
+  dataToSettings,
+  keepLocal,
+  pushEntry,
+  pushSettings,
+  reconcileSync,
+  rowToEntry,
+  syncAll,
+  type SyncResult,
+} from "./sync";
 
 /**
  * Minimal in-memory stand-in for the supabase-js query builder.
@@ -387,5 +397,123 @@ describe("pushEntry / pushSettings", () => {
 
     await expect(pushEntry(USER, makeEntry())).resolves.toBeNull();
     await expect(pushSettings(USER, localSettings())).resolves.toBeNull();
+  });
+});
+
+describe("countPending", () => {
+  it("counts pending entries plus pending settings", () => {
+    const entries = [makeEntry({ pending: true }), makeEntry({ pending: false }), makeEntry()];
+    expect(countPending(entries, localSettings())).toBe(1);
+    expect(countPending(entries, localSettings({ pending: true }))).toBe(2);
+    expect(countPending([], localSettings())).toBe(0);
+  });
+});
+
+describe("keepLocal", () => {
+  it("keeps a strictly newer local copy", () => {
+    expect(keepLocal({ updatedAt: 2 }, { updatedAt: 1 })).toBe(true);
+    expect(keepLocal({ updatedAt: 1 }, { updatedAt: 2 })).toBe(false);
+  });
+
+  it("on a tie, keeps local only while it is pending", () => {
+    expect(keepLocal({ updatedAt: 1, pending: true }, { updatedAt: 1 })).toBe(true);
+    expect(keepLocal({ updatedAt: 1, pending: false }, { updatedAt: 1 })).toBe(false);
+  });
+
+  it("a pending local copy still loses to a newer remote", () => {
+    expect(keepLocal({ updatedAt: 1, pending: true }, { updatedAt: 2 })).toBe(false);
+  });
+
+  it("treats a missing updatedAt as 0", () => {
+    expect(keepLocal({}, { updatedAt: 0 })).toBe(false);
+    expect(keepLocal({ pending: true }, {})).toBe(true);
+  });
+});
+
+describe("reconcileSync", () => {
+  const settings = localSettings({ updatedAt: 100 });
+  const syncedSettings = localSettings({ theme: "light", updatedAt: 500 });
+
+  function run(partial: {
+    snapshotEntries?: WorkEntry[];
+    currentEntries?: WorkEntry[];
+    resultEntries?: WorkEntry[];
+    currentSettings?: Settings;
+  }) {
+    const snapshotEntries = partial.snapshotEntries ?? [];
+    const result: SyncResult = {
+      entries: partial.resultEntries ?? [],
+      settings: syncedSettings,
+      sync: { pending: 0, lastSyncedAt: NOW },
+    };
+    return reconcileSync({
+      snapshotEntries,
+      snapshotSettings: settings,
+      currentEntries: partial.currentEntries ?? snapshotEntries,
+      currentSettings: partial.currentSettings ?? settings,
+      result,
+    });
+  }
+
+  it("takes the sync result when nothing changed locally meanwhile", () => {
+    const before = makeEntry({ id: "a", title: "Before", updatedAt: 10, pending: true });
+    const synced = { ...before, title: "Synced", updatedAt: 20, pending: false };
+
+    const out = run({ snapshotEntries: [before], resultEntries: [synced] });
+
+    expect(out.entries).toEqual([synced]);
+    expect(out.settings).toBe(syncedSettings);
+  });
+
+  it("keeps a pending edit made during the sync, even if the synced copy is newer", () => {
+    const before = makeEntry({ id: "a", updatedAt: 10 });
+    const editing = { ...before, title: "Edited", updatedAt: 15, pending: true };
+    const synced = { ...before, title: "Synced", updatedAt: 20 };
+
+    const out = run({ snapshotEntries: [before], currentEntries: [editing], resultEntries: [synced] });
+
+    expect(out.entries).toEqual([editing]);
+  });
+
+  it("takes the synced copy over an older, already-confirmed change", () => {
+    const before = makeEntry({ id: "a", updatedAt: 10 });
+    const confirmed = { ...before, title: "Realtime", updatedAt: 15, pending: false };
+    const synced = { ...before, title: "Synced", updatedAt: 20 };
+
+    const out = run({ snapshotEntries: [before], currentEntries: [confirmed], resultEntries: [synced] });
+
+    expect(out.entries).toEqual([synced]);
+  });
+
+  it("keeps entries created during the sync", () => {
+    const existing = makeEntry({ id: "a", start: 100 });
+    const created = makeEntry({ id: "new", start: 200, pending: true });
+
+    const out = run({
+      snapshotEntries: [existing],
+      currentEntries: [existing, created],
+      resultEntries: [existing],
+    });
+
+    expect(out.entries.map((e) => e.id)).toEqual(["new", "a"]);
+  });
+
+  it("returns entries newest first", () => {
+    const out = run({
+      resultEntries: [makeEntry({ id: "old", start: 1 }), makeEntry({ id: "new", start: 2 })],
+    });
+    expect(out.entries.map((e) => e.id)).toEqual(["new", "old"]);
+  });
+
+  it("keeps settings changed during the sync while pending", () => {
+    const changed = localSettings({ theme: "light", categoryName: "Mine", updatedAt: 200, pending: true });
+    expect(run({ currentSettings: changed }).settings).toBe(changed);
+  });
+
+  it("keeps confirmed settings changes that are at least as new as the result", () => {
+    const same = localSettings({ updatedAt: 500 });
+    const older = localSettings({ updatedAt: 300 });
+    expect(run({ currentSettings: same }).settings).toBe(same);
+    expect(run({ currentSettings: older }).settings).toBe(syncedSettings);
   });
 });

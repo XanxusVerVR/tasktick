@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { buildEntryFromForm, type EntryForm } from "./entryForm";
+import { newEntryDraft } from "../../app/drafts";
+import { fromGmt8 } from "../../lib/time";
+import { makeEntry } from "../../test/fixtures";
+
+const NOW = 1_800_000_000_000;
+const newId = () => "generated-id";
+
+const form = (partial: Partial<EntryForm> = {}): EntryForm => ({
+  title: "Docs",
+  category: "",
+  tags: [],
+  note: "",
+  startInput: "2026-12-03T09:00:00",
+  endInput: "2026-12-03T10:30:00",
+  ...partial,
+});
+
+const draft = newEntryDraft(0, 0);
+
+describe("buildEntryFromForm", () => {
+  it("builds a pending entry with a new id for a new draft", () => {
+    expect(buildEntryFromForm(draft, form(), NOW, newId)).toEqual({
+      ok: true,
+      entry: {
+        id: "generated-id",
+        title: "Docs",
+        category: undefined,
+        tags: [],
+        note: undefined,
+        start: fromGmt8(2026, 12, 3, 9),
+        end: fromGmt8(2026, 12, 3, 10, 30),
+        updatedAt: NOW,
+        deleted: false,
+        pending: true,
+      },
+    });
+  });
+
+  it("keeps the id and other fields when editing", () => {
+    const existing = makeEntry({ id: "keep-me", updatedAt: 5, pending: false });
+    const result = buildEntryFromForm({ mode: "edit", entry: existing }, form(), NOW, newId);
+    expect(result).toMatchObject({ ok: true, entry: { id: "keep-me", updatedAt: NOW, pending: true } });
+  });
+
+  it("un-deletes an entry that is saved again", () => {
+    const deleted = makeEntry({ id: "d", deleted: true });
+    const result = buildEntryFromForm({ mode: "edit", entry: deleted }, form(), NOW, newId);
+    expect(result).toMatchObject({ ok: true, entry: { deleted: false } });
+  });
+
+  it("cleans the title and trims category and note, dropping blanks", () => {
+    const result = buildEntryFromForm(
+      draft,
+      form({ title: "  Write \n docs ", category: "  Proj ", note: "  hi  " }),
+      NOW,
+      newId
+    );
+    expect(result).toMatchObject({ ok: true, entry: { title: "Write docs", category: "Proj", note: "hi" } });
+
+    const blanks = buildEntryFromForm(draft, form({ category: "   ", note: "\n" }), NOW, newId);
+    expect(blanks).toMatchObject({ ok: true, entry: { category: undefined, note: undefined } });
+  });
+
+  it("accepts minute-precision inputs", () => {
+    const result = buildEntryFromForm(
+      draft,
+      form({ startInput: "2026-12-03T09:00", endInput: "2026-12-03T09:01" }),
+      NOW,
+      newId
+    );
+    expect(result.ok && result.entry.end - result.entry.start).toBe(60_000);
+  });
+
+  it.each([
+    ["an empty title", { title: "" }, "Work name is required."],
+    ["a whitespace-only title", { title: "  \t " }, "Work name is required."],
+    ["a missing start", { startInput: "" }, "Start and end times are required."],
+    ["a malformed end", { endInput: "tomorrow" }, "Start and end times are required."],
+    ["end equal to start", { endInput: "2026-12-03T09:00:00" }, "End must be after start."],
+    ["end before start", { endInput: "2026-12-03T08:59:59" }, "End must be after start."],
+  ] as const)("rejects %s", (_name, partial, error) => {
+    expect(buildEntryFromForm(draft, form(partial), NOW, newId)).toEqual({ ok: false, error });
+  });
+
+  it("checks the title before the times", () => {
+    expect(buildEntryFromForm(draft, form({ title: "", startInput: "" }), NOW, newId)).toEqual({
+      ok: false,
+      error: "Work name is required.",
+    });
+  });
+});

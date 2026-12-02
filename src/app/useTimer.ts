@@ -31,14 +31,20 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
 
   useEffect(() => {
     if (!running) return;
+    let id: number | undefined;
+    /** Returns true once the timer has been auto-stopped. */
     const check = () => {
       const draft = autoStopDraft(running, Date.now());
-      if (!draft) return;
+      if (!draft) return false;
+      // Stop checking right away rather than on the next render, so the
+      // auto-stop can never fire twice for the same timer.
+      window.clearInterval(id);
       setRunning(null);
       openEditor(draft);
+      return true;
     };
-    check();
-    const id = window.setInterval(check, AUTO_STOP_CHECK_MS);
+    if (check()) return;
+    id = window.setInterval(check, AUTO_STOP_CHECK_MS);
     return () => window.clearInterval(id);
   }, [running, setRunning, openEditor]);
 

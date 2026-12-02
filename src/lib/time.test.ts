@@ -194,3 +194,52 @@ describe("retentionCutoffMs", () => {
     expect(days).toBeLessThan(732);
   });
 });
+
+describe("invariants over every day from 2023 to 2028", () => {
+  const days: string[] = [];
+  for (let key = "2023-01-01"; key <= "2028-12-31"; key = addDays(key, 1)) days.push(key);
+
+  it("walks 2192 consecutive days, including two leap days", () => {
+    expect(days).toHaveLength(2192);
+    expect(days).toContain("2024-02-29");
+    expect(days).toContain("2028-02-29");
+    expect(days).not.toContain("2023-02-29");
+  });
+
+  it("every day is exactly 24 hours long and round-trips through its key", () => {
+    for (const key of days) {
+      const start = dayKeyToMs(key);
+      expect(dayKeyOf(start)).toBe(key);
+      expect(dayKeyOf(start - 1)).toBe(addDays(key, -1));
+      expect(dayKeyToMs(addDays(key, 1)) - start).toBe(DAY_MS);
+    }
+  });
+
+  it("every week starts on a Monday no more than 6 days earlier", () => {
+    for (const key of days) {
+      const monday = weekStartKeyOf(key);
+      expect(partsGmt8(dayKeyToMs(monday)).dow).toBe(1);
+      const back = (dayKeyToMs(key) - dayKeyToMs(monday)) / DAY_MS;
+      expect(back).toBeGreaterThanOrEqual(0);
+      expect(back).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("month keys agree with day keys, and addMonths steps one month", () => {
+    for (const key of days) {
+      const month = key.slice(0, 7);
+      expect(monthKeyOf(dayKeyToMs(key))).toBe(month);
+      expect(monthKeyToMs(month)).toBeLessThanOrEqual(dayKeyToMs(key));
+      expect(monthKeyToMs(addMonths(month, 1))).toBeGreaterThan(dayKeyToMs(key));
+    }
+  });
+
+  it("datetime-local values round-trip at every second boundary of a day", () => {
+    for (const key of days.filter((_, i) => i % 97 === 0)) {
+      for (const offset of [0, 1000, 12 * 3600e3, DAY_MS - 1000]) {
+        const ms = dayKeyToMs(key) + offset;
+        expect(fromInputDateTime(toInputDateTime(ms))).toBe(ms);
+      }
+    }
+  });
+});

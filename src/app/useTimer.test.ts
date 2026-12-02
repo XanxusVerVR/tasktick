@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { useTimer } from "./useTimer";
+import { AUTO_STOP_MS } from "../lib/time";
+
+const T0 = 1_800_000_000_000;
+const stored = () => localStorage.getItem("tasktick-running");
+
+function setup() {
+  const openEditor = vi.fn();
+  const hook = renderHook(() => useTimer(openEditor));
+  return { openEditor, hook, timer: () => hook.result.current };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("useTimer", () => {
+  it("starts idle", () => {
+    expect(setup().timer().running).toBeNull();
+  });
+
+  it("start records the start time and persists it", () => {
+    const { timer } = setup();
+    act(() => timer().start());
+    expect(timer().running).toEqual({ startedAt: T0 });
+    expect(JSON.parse(stored()!)).toEqual({ startedAt: T0 });
+  });
+
+  it("stop clears the timer and opens a draft for the elapsed range", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+    act(() => timer().stop(T0 + 25 * 60_000));
+    expect(timer().running).toBeNull();
+    expect(stored()).toBeNull();
+    expect(openEditor).toHaveBeenCalledWith({
+      mode: "new",
+      entry: expect.objectContaining({ start: T0, end: T0 + 25 * 60_000, id: "" }),
+    });
+  });
+
+  it("stop does nothing when idle", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().stop(T0));
+    expect(openEditor).not.toHaveBeenCalled();
+  });
+
+  it("auto-stops at the limit, capping the entry", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+
+    act(() => vi.advanceTimersByTime(AUTO_STOP_MS - 30_000));
+    expect(openEditor).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(timer().running).toBeNull();
+    expect(stored()).toBeNull();
+    expect(openEditor).toHaveBeenCalledTimes(1);
+    expect(openEditor.mock.calls[0][0]).toMatchObject({
+      autoStopped: true,
+      entry: { start: T0, end: T0 + AUTO_STOP_MS },
+    });
+  });
+
+  it("auto-stops immediately, without scheduling checks, if already past the limit", () => {
+    const { hook, openEditor } = setup();
+    act(() => hook.result.current.start());
+    vi.setSystemTime(T0 + AUTO_STOP_MS + 5_000); // e.g. the laptop slept
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(openEditor).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops checking once stopped", () => {
+    const { timer } = setup();
+    act(() => timer().start());
+    act(() => timer().stop(T0 + 1000));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("restore resumes a timer left running recently", () => {
+    localStorage.setItem("tasktick-running", JSON.stringify({ startedAt: T0 - 60_000 }));
+    const { timer, openEditor } = setup();
+    act(() => timer().restore());
+    expect(timer().running).toEqual({ startedAt: T0 - 60_000 });
+    expect(openEditor).not.toHaveBeenCalled();
+  });
+
+  it("restore turns a timer left past the limit into an auto-stopped draft", () => {
+    const startedAt = T0 - AUTO_STOP_MS - 3600e3;
+    localStorage.setItem("tasktick-running", JSON.stringify({ startedAt }));
+    const { timer, openEditor } = setup();
+    act(() => timer().restore());
+    expect(timer().running).toBeNull();
+    expect(stored()).toBeNull();
+    expect(openEditor.mock.calls[0][0]).toMatchObject({
+      autoStopped: true,
+      entry: { start: startedAt, end: startedAt + AUTO_STOP_MS },
+    });
+  });
+
+  it("restore with nothing stored stays idle", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().restore());
+    expect(timer().running).toBeNull();
+    expect(openEditor).not.toHaveBeenCalled();
+  });
+});

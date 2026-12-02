@@ -7,10 +7,11 @@ import {
   fromInputDateTime,
   toInputDateTime,
 } from "../../lib/time";
-import { cleanLabel, includesText, sameText } from "../../lib/text";
+import { includesText, sameText } from "../../lib/text";
 import { InlineAdd } from "../../components/InlineAdd";
 import { Sheet } from "../../components/Sheet";
 import { TitleCombobox } from "./TitleCombobox";
+import { buildEntryFromForm } from "./entryForm";
 
 type Props = {
   draft: EditorDraft;
@@ -54,39 +55,16 @@ export function EntryEditor({
   };
 
   const handleSave = () => {
-    const trimmed = cleanLabel(title);
-    if (!trimmed) {
-      setError("Work name is required.");
-      return;
-    }
-    const start = fromInputDateTime(startInput);
-    const end = fromInputDateTime(endInput);
-    if (
-      start === null ||
-      end === null ||
-      !Number.isFinite(start) ||
-      !Number.isFinite(end)
-    ) {
-      setError("Start and end times are required.");
-      return;
-    }
-    if (end <= start) {
-      setError("End must be after start.");
-      return;
-    }
-    onSave({
-      ...initial,
-      id: draft.mode === "new" ? crypto.randomUUID() : initial.id,
-      title: trimmed,
-      category: category.trim() || undefined,
+    const result = buildEntryFromForm(draft, {
+      title,
+      category,
       tags,
-      note: note.trim() || undefined,
-      start,
-      end,
-      updatedAt: Date.now(),
-      deleted: false,
-      pending: true,
+      note,
+      startInput,
+      endInput,
     });
+    if (result.ok) onSave(result.entry);
+    else setError(result.error);
   };
 
   return (

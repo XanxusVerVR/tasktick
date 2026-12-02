@@ -11,6 +11,7 @@
 //
 // Needs Google Chrome (as scripts/smoke.mjs does).
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { loadEnv } from "vite";
 
@@ -96,6 +97,11 @@ const remoteSettings = {
 // ---------- checks ----------
 
 const failures = [];
+let section = "";
+const begin = (name) => {
+  section = name;
+  console.log(name);
+};
 function check(name, actual, expected) {
   const pass =
     expected instanceof RegExp
@@ -216,7 +222,7 @@ try {
   });
   await settle();
 
-  console.log("Today");
+  begin("Today");
   check("signed in with the fake session", await text(".app-head .muted"), user.email);
   check("synced, nothing pending", await text(".sync-badge"), "Logged in");
   check("today total", await text(".total-card"), "Today total\n2h 15m\n2 entries");
@@ -233,7 +239,7 @@ try {
     "Deck design\n09:00:00–10:30:00 · Client A\nclient\ndeck\nreview\n+1\n1h 30m\n📝",
   ]);
 
-  console.log("Editing an entry");
+  begin("Editing an entry");
   await page.locator(".entry-row").first().click();
   check("edit sheet opens", await text(".sheet h3"), "Edit entry");
   const tagInput = page.locator('.sheet input[placeholder="New tag"]');
@@ -248,7 +254,7 @@ try {
   check("save uploads the edited entry", lastPush("entries")?.map((row) => [row.title, row.tags]), [["Code review", ["urgent fix"]]]);
   check("upload confirmed, nothing pending", await text(".sync-badge"), "Logged in");
 
-  console.log("Timer");
+  begin("Timer");
   await page.locator(".timer-big").click();
   check("timer starts", await text(".timer-big small"), "Stop");
   check("auto-stop hint", await text(".timer-card .hint"), "Auto-stops after 8 hours.");
@@ -256,13 +262,13 @@ try {
   check("stopping asks for a name", await text(".sheet h3"), "What were you working on?");
   await page.locator(".sheet .icon-btn").click();
 
-  console.log("Copy");
+  begin("Copy");
   await page.locator(".card .actions button", { hasText: "Copy" }).click();
   await settle();
   check("copy toast", await text(".toast"), "Copied");
   check("clipboard holds the digest", await page.evaluate(() => navigator.clipboard.readText()), digest);
 
-  console.log("History");
+  begin("History");
   await openTab("History");
   await settle();
   const days = await texts(".day-head");
@@ -277,7 +283,7 @@ try {
   await settle();
   check("day link opens that day's summary", await text(".range-nav .mid"), `Daily\n${yesterday}`);
 
-  console.log("Summary");
+  begin("Summary");
   check("day: quick option", await texts(".quick button.on"), ["Yesterday"]);
   check("day: totals", await texts(".summary-meta span"), ["Total: 2h 00m", "1 entry"]);
   for (const [button, name, quick] of [
@@ -336,7 +342,7 @@ try {
   check("summary includes tags", withExtras, /3\. Code review \[urgent fix\] {2}45m \(1 entry\)/);
   check("summary includes notes", withExtras, /\nNotes:\n.* · Planning · Internal · Q1 plan\n/);
 
-  console.log("Settings");
+  begin("Settings");
   await openTab("Settings");
   await settle(1000); // let the debounced settings upload finish
   check("switches are labelled", await texts(".switchline span"), ["Read-only on this device", "Merge by category"]);
@@ -369,16 +375,101 @@ try {
   });
   check("nothing pending at the end", await text(".sync-badge"), "Logged in");
 
-  console.log("Reload");
+  begin("Adding a past entry");
+  await openTab("Today");
+  await settle();
+  await page.getByRole("button", { name: "+ Add past entry" }).click();
+  check("add sheet opens", await text(".sheet h3"), "What were you working on?");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  check("a name is required", await text(".sheet .error"), "Work name is required.");
+  const [startInput, endInput] = await page.locator('.sheet input[type="datetime-local"]').all();
+  await page.locator(".combobox input").fill("Retro");
+  await startInput.fill(`${today}T13:00:00`);
+  await endInput.fill(`${today}T12:00:00`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  check("end must be after start", await text(".sheet .error"), "End must be after start.");
+  await endInput.fill(`${today}T13:30:00`);
+  check("duration follows the times", await page.locator(".sheet .muted.small").innerText(), "Duration: 30m");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await settle(800);
+  check("new entry listed first", (await texts(".entry-row .entry-title"))[0], "Retro");
+  check("new entry uploaded", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", false]]);
+  check("today total includes it", await text(".total-card .big"), "2h 45m");
+
+  begin("Deleting an entry");
+  await page.locator(".entry-row", { hasText: "Retro" }).click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", { name: "Delete" }).click();
+  check("cancelled delete keeps the sheet open", await text(".sheet h3"), "Edit entry");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
+  await settle(800);
+  check("deleted entry disappears", await texts(".entry-row .entry-title"), ["Code review", "Deck design"]);
+  check("deletion uploaded as a tombstone", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", true]]);
+  check("today total back to before", await text(".total-card .big"), "2h 15m");
+
+  begin("Export and import");
+  await openTab("Settings");
+  await settle();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export JSON" }).click(),
+  ]);
+  check("export file name", download.suggestedFilename(), /^tasktick-\d+\.json$/);
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"));
+  check("export includes every entry, deleted ones flagged", exported.entries.map((e) => [e.title, e.deleted]).sort(), [
+    ["Code review", false],
+    ["Deck design", false],
+    ["Deck design", false],
+    ["Planning", false],
+    ["Retro", true],
+  ]);
+  const pushesBeforeImport = pushes.length;
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        entries: [
+          { id: "imported-1", title: "Imported task", category: "Client A", tags: ["old"], start: `${dayKey(at(-5, 12))} 09:00:00`, end: `${dayKey(at(-5, 12))} 10:00:00` },
+          { id: "bad", title: "", start: "nope", end: "nope" },
+        ],
+      })
+    ),
+  });
+  await settle(1000);
+  check("import reports what it kept", await page.locator(".card", { hasText: "Backup" }).locator(".muted.small").innerText(), "Imported 1 entry.");
+  check(
+    "imported entry is synced",
+    pushes.slice(pushesBeforeImport).some((push) => push.table === "entries" && push.rows.some((row) => row.id === "imported-1")),
+    true
+  );
+  await openTab("History");
+  await page.locator(".history-search input").fill("imported");
+  await settle();
+  check("imported entry appears in History", await texts(".entry-row .entry-title"), ["Imported task"]);
+  await page.locator(".history-search button").click();
+
+  begin("Reload");
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector(".app-head h1");
   await settle();
   check("theme kept after reload", await page.evaluate(() => document.documentElement.dataset.theme), "light");
   check("entries kept after reload", await page.locator(".entry-row").count(), 2);
 
-  console.log("Safety");
+  begin("Sign out");
+  await openTab("Settings");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await settle();
+  check("signing out returns to the login screen", await page.getByRole("button", { name: "Create account" }).first().isVisible(), true);
+
+  begin("Safety");
   check("no request left the machine", blocked, []);
   check("no console errors", errors, []);
+} catch (error) {
+  // A step that cannot continue (e.g. an element never appears) ends the run.
+  failures.push(`aborted in "${section}"`);
+  console.log(`  ✗ aborted in "${section}": ${error.message.split("\n")[0]}`);
 } finally {
   await browser.close();
   server?.kill();

@@ -19,6 +19,17 @@ Live app: `https://XanxusVerVR.github.io/tasktick/`
 - IndexedDB cache + offline queue
 - GitHub Pages deployment via Actions
 
+## Architecture
+
+No custom backend server. The PWA is static on GitHub Pages and talks directly to Supabase:
+
+- **Auth** (`supabase.auth`) for email/password sign-in
+- **PostgREST** for `entries` / `settings` reads and writes
+- **RLS** (`auth.uid() = user_id`) enforces per-user access
+- Server-side `updated_at` trigger drives last-write-wins sync
+
+So there is no API layer of our own to deploy or maintain; Supabase is the backend-as-a-service.
+
 ## Environment
 
 Local dev: copy `.env.example` to `.env` and fill in:

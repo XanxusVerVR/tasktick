@@ -49,7 +49,7 @@
 |---|---|---|
 | Email provider | 已啟用 | ✅ |
 | Confirm email | **OFF**（註冊後可直接登入） | ✅ 你回報已關閉 |
-| Site URL | `http://localhost:5173` | ✅ |
+| Site URL | `https://XanxusVerVR.github.io/tasktick/`（原為 `http://localhost:5173`） | ✅ 你於 2026-12-02 在 Dashboard 改好 |
 | Redirect URLs | `http://localhost:5173/**` | ✅ |
 | Redirect URLs | `https://XanxusVerVR.github.io/tasktick/**` | ✅ |
 | Access Token | scoped 到 `tasktick`，30 天 | ✅ |
@@ -59,8 +59,8 @@
 - Supabase 預設寄信服務每小時僅 2 封、best-effort
 - 開發階段關掉可避免測試卡住；正式上線給外部使用者時再打開
 
-### 部署後要改
-- Site URL → `https://XanxusVerVR.github.io/tasktick/`
+### 部署後要改（已完成）
+- Site URL → `https://XanxusVerVR.github.io/tasktick/`（2026-12-02 由使用者在 Dashboard 完成）
 
 ---
 
@@ -194,8 +194,8 @@ grant select, insert, update, delete on public.settings to authenticated;
 
 ## 6. 安全與待辦
 
+- [x] 把 Site URL 改成 GitHub Pages 網址（2026-12-02 由使用者在 Dashboard → Authentication → URL Configuration 完成；`sbp_` token 缺 `auth_config_read`／`auth_config_write`，API 無法讀寫此設定）
 - [ ] 建置完成後撤銷 `sbp_...` token
-- [ ] 把 Site URL 改成 GitHub Pages 網址（**尚未完成**：`sbp_` token 缺少 `auth_config_write`，Management API 拒絕；需在 Dashboard 改，或換有 Auth 權限的 token）
 - [ ] 上線前考慮輪替 secret key（它曾在 API 回應中出現）
 - [ ] **token 值不寫入任何本機檔案**（含本文件、`~/.tasktick/`、`.env`）
 - [ ] secret key 不進 repo；只有 publishable key 可進 `.env`
@@ -211,4 +211,4 @@ grant select, insert, update, delete on public.settings to authenticated;
 - PWA：manifest、icons、service worker 已產生
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功
-- 待辦：Supabase Site URL 改為 Pages 網址；撤銷 `sbp_` token
+- 待辦：撤銷 `sbp_` token；可選：輪替 secret key

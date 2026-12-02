@@ -1,14 +1,8 @@
 import { useMemo, useState } from "react";
-import type { Settings, WorkEntry } from "../../types";
+import type { EditorDraft, Settings, WorkEntry } from "../../types";
 import { buildTagPool, buildTitleHistory } from "../../lib/suggestions";
 import { fmtDuration, fromInputDateTime, toInputDateTime } from "../../lib/time";
 import { TitleCombobox } from "./TitleCombobox";
-
-export type EditorDraft = {
-  mode: "new" | "edit";
-  entry: WorkEntry;
-  autoStopped?: boolean;
-};
 
 type Props = {
   draft: EditorDraft;

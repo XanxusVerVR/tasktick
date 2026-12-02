@@ -1,39 +1,24 @@
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Session } from "@supabase/supabase-js";
-import { DEFAULT_SETTINGS } from "./types";
-import type {
-  Running,
-  Settings,
-  SyncState,
-  WorkEntry,
-} from "./types";
+import type { EditorDraft, Settings, WorkEntry } from "./types";
 import { supabase } from "./lib/supabase";
-import {
-  applyTheme,
-  loadEntries,
-  loadReadOnly,
-  loadRunning,
-  loadSettings,
-  loadSyncState,
-  persistEntries,
-  persistReadOnly,
-  persistRunning,
-  persistSettings,
-  persistSyncState,
-} from "./lib/db";
-import {
-  countPending,
-  keepLocal,
-  pushEntry,
-  pushSettings,
-  reconcileSync,
-  syncAll,
-} from "./lib/sync";
-import { upsertEntries } from "./lib/entries";
+import { loadReadOnly, persistReadOnly } from "./lib/db";
+import { pushEntry, pushSettings, syncAll } from "./lib/sync";
 import { subscribeRealtime } from "./lib/realtime";
-import { AUTO_STOP_MS, retentionCutoffMs } from "./lib/time";
+import { createStore } from "./app/store";
+import { createSyncController } from "./app/syncController";
+import { browserPersistence, loadLocalState } from "./app/boot";
+import { pastEntryDraft } from "./app/drafts";
+import { useTimer } from "./app/useTimer";
 import { TimerView } from "./features/Timer/TimerView";
-import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
+import { EntryEditor } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
 import { HistoryView } from "./features/History/HistoryView";
 import { SettingsView } from "./features/Settings/SettingsView";
@@ -54,197 +39,81 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "settings", label: "Settings", icon: "⚙" },
 ];
 
+/** Re-sync on focus only if the last sync is older than this. */
+const STALE_SYNC_MS = 60_000;
+
 export default function App() {
+  const [store] = useState(() => createStore(browserPersistence));
+  const [controller] = useState(() =>
+    createSyncController(store, { syncAll, pushEntry, pushSettings })
+  );
+  const { entries, settings, sync, syncing } = useSyncExternalStore(
+    store.subscribe,
+    store.getState
+  );
+
   const [booted, setBooted] = useState(false);
-  const [entries, setEntries] = useState<WorkEntry[]>([]);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [running, setRunning] = useState<Running | null>(null);
-  const [sync, setSync] = useState<SyncState>({ pending: 0 });
   const [session, setSession] = useState<Session | null>(null);
   const [tab, setTab] = useState<Tab>("today");
   const [summaryDay, setSummaryDay] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorDraft | null>(null);
   const [readOnly, setReadOnly] = useState(false);
-  const [syncing, setSyncing] = useState(false);
+  const { running, restore, start, stop } = useTimer(setEditor);
+  const userId = session?.user.id ?? null;
 
-  const entriesRef = useRef<WorkEntry[]>([]);
-  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
-  const runningRef = useRef<Running | null>(null);
-  const syncRef = useRef<SyncState>({ pending: 0 });
-  const lastSyncRef = useRef(0);
-  const settingsPushTimer = useRef<number | undefined>(undefined);
-  const bootedRef = useRef(false);
-  const syncingRef = useRef(false);
+  const applySession = useCallback(
+    (next: Session | null) => {
+      setSession(next);
+      controller.setUser(next?.user.id ?? null);
+      if (next) void controller.runSync();
+    },
+    [controller]
+  );
 
-  const commitEntries = async (next: WorkEntry[]) => {
-    entriesRef.current = next;
-    setEntries(next);
-    await persistEntries(next);
-  };
-
-  const commitSettings = async (next: Settings) => {
-    settingsRef.current = next;
-    setSettings(next);
-    await persistSettings(next);
-    applyTheme(next.theme);
-  };
-
-  /** Always builds on the latest sync state, never a render-time snapshot. */
-  const commitSync = async (next: SyncState) => {
-    syncRef.current = next;
-    setSync(next);
-    await persistSyncState(next);
-  };
-
-  /** Recount pending; an upload error is cleared once nothing is pending. */
-  const refreshPending = async (error?: string) => {
-    const pending = countPending(entriesRef.current, settingsRef.current);
-    const next: SyncState = { ...syncRef.current, pending };
-    if (error) next.error = error;
-    else if (pending === 0) delete next.error;
-    await commitSync(next);
-  };
-
-  const runSync = async (userId: string) => {
-    if (!supabase || !bootedRef.current || syncingRef.current) return;
-    syncingRef.current = true;
-    setSyncing(true);
-    try {
-      const snapshotEntries = entriesRef.current;
-      const snapshotSettings = settingsRef.current;
-      const result = await syncAll(userId, snapshotEntries, snapshotSettings);
-
-      const { entries: merged, settings: nextSettings } = reconcileSync({
-        snapshotEntries,
-        snapshotSettings,
-        currentEntries: entriesRef.current,
-        currentSettings: settingsRef.current,
-        result,
-      });
-
-      await commitEntries(merged);
-      await commitSettings(nextSettings);
-      await commitSync({
-        ...result.sync,
-        pending: countPending(merged, nextSettings),
-      });
-      lastSyncRef.current = Date.now();
-    } finally {
-      syncingRef.current = false;
-      setSyncing(false);
-    }
-  };
-
+  // Load the local cache, then the saved session (which triggers a sync).
   useEffect(() => {
     let active = true;
     (async () => {
-      const [storedEntries, storedSettings, storedSync] = await Promise.all([
-        loadEntries(),
-        loadSettings(),
-        loadSyncState(),
-      ]);
+      const local = await loadLocalState();
       if (!active) return;
-      const cutoff = retentionCutoffMs();
-      const keptEntries = storedEntries.filter((entry) => entry.start >= cutoff);
-      if (keptEntries.length !== storedEntries.length) {
-        await persistEntries(keptEntries);
-      }
-      entriesRef.current = keptEntries;
-      settingsRef.current = storedSettings;
-      setEntries(keptEntries);
-      setSettings(storedSettings);
-      const storedRunning = loadRunning();
-      if (storedRunning && Date.now() - storedRunning.startedAt >= AUTO_STOP_MS) {
-        persistRunning(null);
-        setEditor({
-          mode: "new",
-          autoStopped: true,
-          entry: {
-            id: "",
-            title: "",
-            tags: [],
-            start: storedRunning.startedAt,
-            end: storedRunning.startedAt + AUTO_STOP_MS,
-            updatedAt: 0,
-            pending: true,
-          },
-        });
-      } else {
-        runningRef.current = storedRunning;
-        setRunning(storedRunning);
-      }
+      store.hydrate(local);
+      restore();
       setReadOnly(loadReadOnly());
-      syncRef.current = storedSync;
-      setSync(storedSync);
-      applyTheme(storedSettings.theme);
-      bootedRef.current = true;
+      controller.setReady();
       setBooted(true);
 
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (!active) return;
-        setSession(data.session);
-        if (data.session) void runSync(data.session.user.id);
+        applySession(data.session);
       }
     })();
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [store, controller, restore, applySession]);
 
   useEffect(() => {
     if (!supabase) return;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession) void runSync(nextSession.user.id);
-    });
+    } = supabase.auth.onAuthStateChange((_event, next) => applySession(next));
     return () => subscription.unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [applySession]);
 
   useEffect(() => {
-    if (!supabase || !session) return;
-    return subscribeRealtime(session.user.id, {
-      onEntry: (remote) => {
-        const local = entriesRef.current.find((entry) => entry.id === remote.id);
-        if (local && keepLocal(local, remote)) return;
-        const next = upsertEntries(entriesRef.current, [remote]);
-        void (async () => {
-          await commitEntries(next);
-          await refreshPending();
-        })();
-      },
-      onEntryDeleted: (id) => {
-        if (!entriesRef.current.some((entry) => entry.id === id)) return;
-        const next = entriesRef.current.filter((entry) => entry.id !== id);
-        void (async () => {
-          await commitEntries(next);
-          await refreshPending();
-        })();
-      },
-      onSettings: (remote) => {
-        if (keepLocal(settingsRef.current, remote)) return;
-        void (async () => {
-          await commitSettings(remote);
-          await refreshPending();
-        })();
-      },
+    if (!userId) return;
+    return subscribeRealtime(userId, {
+      onEntry: (entry) => void controller.applyRemoteEntry(entry),
+      onEntryDeleted: (id) => void controller.applyRemoteDelete(id),
+      onSettings: (remote) => void controller.applyRemoteSettings(remote),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  }, [controller, userId]);
 
   useEffect(() => {
-    const handleOnline = () => {
-      if (session) void runSync(session.user.id);
-    };    const handleVisible = () => {
-      if (document.visibilityState === "visible" && session) {
-        if (Date.now() - lastSyncRef.current > 60_000) {
-          void runSync(session.user.id);
-        }
-      }
+    const handleOnline = () => void controller.runSync();
+    const handleVisible = () => {
+      if (document.visibilityState === "visible") controller.syncIfStale(STALE_SYNC_MS);
     };
     window.addEventListener("online", handleOnline);
     document.addEventListener("visibilitychange", handleVisible);
@@ -252,85 +121,29 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
       document.removeEventListener("visibilitychange", handleVisible);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  }, [controller]);
 
-  useEffect(() => {
-    if (!running) return;
-    const check = () => {
-      const current = runningRef.current;
-      if (!current) return;
-      if (Date.now() - current.startedAt < AUTO_STOP_MS) return;
-      runningRef.current = null;
-      setRunning(null);
-      persistRunning(null);
-      setEditor({
-        mode: "new",
-        autoStopped: true,
-        entry: {
-          id: "",
-          title: "",
-          tags: [],
-          start: current.startedAt,
-          end: current.startedAt + AUTO_STOP_MS,
-          updatedAt: 0,
-          pending: true,
-        },
-      });
-    };
-    check();
-    const id = window.setInterval(check, 30_000);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
+  useEffect(() => () => controller.dispose(), [controller]);
 
-  const startTimer = () => {
-    const next = { startedAt: Date.now() };
-    runningRef.current = next;
-    setRunning(next);
-    persistRunning(next);
+  const addPastEntry = () => setEditor(pastEntryDraft(Date.now()));
+  const editEntry = (entry: WorkEntry) => setEditor({ mode: "edit", entry });
+
+  const saveEntry = (entry: WorkEntry) => {
+    setEditor(null);
+    void controller.saveEntry(entry);
   };
 
-  const stopTimer = (endMs: number) => {
-    const current = running;
-    if (!current) return;
-    runningRef.current = null;
-    setRunning(null);
-    persistRunning(null);
-    setEditor({
-      mode: "new",
-      entry: {
-        id: "",
-        title: "",
-        tags: [],
-        start: current.startedAt,
-        end: endMs,
-        updatedAt: 0,
-        pending: true,
-      },
-    });
+  const deleteEntry = (entry: WorkEntry) => {
+    setEditor(null);
+    void controller.deleteEntry(entry);
   };
 
-  const addPastEntry = () => {
-    const end = Date.now();
-    setEditor({
-      mode: "new",
-      entry: {
-        id: "",
-        title: "",
-        tags: [],
-        start: end - 60 * 60 * 1000,
-        end,
-        updatedAt: 0,
-        pending: true,
-      },
-    });
+  const updateSettings = (patch: Partial<Settings>) => {
+    void controller.updateSettings(patch);
   };
 
-  const importEntries = async (imported: WorkEntry[]) => {
-    await commitEntries(upsertEntries(entriesRef.current, imported));
-    await refreshPending();
-    if (session) void runSync(session.user.id);
+  const importEntries = (imported: WorkEntry[]) => {
+    void controller.importEntries(imported);
   };
 
   const openDaySummary = (day: string) => {
@@ -343,85 +156,10 @@ export default function App() {
     persistReadOnly(value);
   };
 
-  const afterEntryChange = async (next: WorkEntry[], changed: WorkEntry) => {
-    await commitEntries(next);
-    await refreshPending();
-    if (session) {
-      try {
-        const serverTime = await pushEntry(session.user.id, changed);
-        if (serverTime !== null) {
-          const confirmed = entriesRef.current.map((entry) =>
-            entry.id === changed.id
-              ? { ...entry, updatedAt: serverTime, pending: false }
-              : entry
-          );
-          await commitEntries(confirmed);
-          await refreshPending();
-        }
-      } catch (error) {
-        await refreshPending(error instanceof Error ? error.message : "Upload failed");
-      }
-    }
-  };
-
-  const saveEntry = async (entry: WorkEntry) => {
-    const next = upsertEntries(entriesRef.current, [entry]);
-    setEditor(null);
-    await afterEntryChange(next, entry);
-  };
-
-  const deleteEntry = async (entry: WorkEntry) => {
-    const deleted = {
-      ...entry,
-      deleted: true,
-      updatedAt: Date.now(),
-      pending: true,
-    };
-    const next = entriesRef.current.map((e) => (e.id === entry.id ? deleted : e));
-    setEditor(null);
-    await afterEntryChange(next, deleted);
-  };
-
-  const updateSettings = async (patch: Partial<Settings>) => {
-    const next = {
-      ...settingsRef.current,
-      ...patch,
-      updatedAt: Date.now(),
-      pending: true,
-    };
-    await commitSettings(next);
-    await refreshPending();
-    if (session) {
-      const userId = session.user.id;
-      if (settingsPushTimer.current) {
-        window.clearTimeout(settingsPushTimer.current);
-      }
-      settingsPushTimer.current = window.setTimeout(async () => {
-        const latest = settingsRef.current;
-        try {
-          const serverTime = await pushSettings(userId, latest);
-          if (serverTime !== null) {
-            const confirmed = {
-              ...latest,
-              updatedAt: serverTime,
-              pending: false,
-            };
-            await commitSettings(confirmed);
-            await refreshPending();
-          }
-        } catch (error) {
-          await refreshPending(
-            error instanceof Error ? error.message : "Settings upload failed"
-          );
-        }
-      }, 800);
-    }
-  };
-
   const signOut = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
-    setSession(null);
+    applySession(null);
     setTab("today");
   };
 
@@ -457,14 +195,14 @@ export default function App() {
             <TimerView
               running={running}
               readOnly={readOnly}
-              onStart={startTimer}
-              onStop={stopTimer}
+              onStart={start}
+              onStop={stop}
             />
             <TodayView
               entries={entries}
               settings={settings}
               readOnly={readOnly}
-              onEdit={(entry) => setEditor({ mode: "edit", entry })}
+              onEdit={editEntry}
               onAdd={addPastEntry}
             />
           </>
@@ -473,7 +211,7 @@ export default function App() {
           <HistoryView
             entries={entries}
             readOnly={readOnly}
-            onEdit={(entry) => setEditor({ mode: "edit", entry })}
+            onEdit={editEntry}
             onAdd={addPastEntry}
             onOpenDay={openDaySummary}
           />
@@ -499,7 +237,7 @@ export default function App() {
             onReadOnlyChange={changeReadOnly}
             onSettingsChange={updateSettings}
             onImport={importEntries}
-            onSyncNow={() => void runSync(session.user.id)}
+            onSyncNow={() => void controller.runSync()}
             onSignOut={signOut}
           />
         )}

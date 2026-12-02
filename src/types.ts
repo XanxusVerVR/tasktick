@@ -25,6 +25,13 @@ export type Settings = {
 
 export type Running = { startedAt: number };
 
+/** What the entry editor sheet is opened with. */
+export type EditorDraft = {
+  mode: "new" | "edit";
+  entry: WorkEntry;
+  autoStopped?: boolean;
+};
+
 export type SyncState = {
   lastSyncedAt?: number;
   pending: number;

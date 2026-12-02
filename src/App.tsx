@@ -20,6 +20,7 @@ import {
   persistSyncState,
 } from "./lib/db";
 import { pushEntry, pushSettings, syncAll } from "./lib/sync";
+import { subscribeRealtime } from "./lib/realtime";
 import { TimerView } from "./features/Timer/TimerView";
 import { EntryEditor, type EditorDraft } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
@@ -75,6 +76,17 @@ export default function App() {
     setSettings(next);
     await persistSettings(next);
     applyTheme(next.theme);
+  };
+
+  const refreshPending = () => {
+    setSync((current) => {
+      const next = {
+        ...current,
+        pending: countPending(entriesRef.current, settingsRef.current),
+      };
+      void persistSyncState(next);
+      return next;
+    });
   };
 
   const runSync = async (userId: string) => {
@@ -174,10 +186,52 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!supabase || !session) return;
+    return subscribeRealtime(session.user.id, {
+      onEntry: (remote) => {
+        const local = entriesRef.current.find((entry) => entry.id === remote.id);
+        if (local) {
+          const localNewer = local.pending
+            ? local.updatedAt >= remote.updatedAt
+            : local.updatedAt > remote.updatedAt;
+          if (localNewer) return;
+        }
+        const next = [
+          ...entriesRef.current.filter((entry) => entry.id !== remote.id),
+          remote,
+        ].sort((a, b) => b.start - a.start);
+        void (async () => {
+          await commitEntries(next);
+          refreshPending();
+        })();
+      },
+      onEntryDeleted: (id) => {
+        if (!entriesRef.current.some((entry) => entry.id === id)) return;
+        const next = entriesRef.current.filter((entry) => entry.id !== id);
+        void (async () => {
+          await commitEntries(next);
+          refreshPending();
+        })();
+      },
+      onSettings: (remote) => {
+        const local = settingsRef.current;
+        const localNewer = local.pending
+          ? (local.updatedAt ?? 0) >= (remote.updatedAt ?? 0)
+          : (local.updatedAt ?? 0) > (remote.updatedAt ?? 0);
+        if (localNewer) return;
+        void (async () => {
+          await commitSettings(remote);
+          refreshPending();
+        })();
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+
+  useEffect(() => {
     const handleOnline = () => {
       if (session) void runSync(session.user.id);
-    };
-    const handleVisible = () => {
+    };    const handleVisible = () => {
       if (document.visibilityState === "visible" && session) {
         if (Date.now() - lastSyncRef.current > 60_000) {
           void runSync(session.user.id);

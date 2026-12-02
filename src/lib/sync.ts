@@ -2,7 +2,7 @@ import type { Settings, SyncState, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 import { supabase } from "./supabase";
 
-type EntryRow = {
+export type EntryRow = {
   id: string;
   title: string;
   category: string | null;
@@ -14,12 +14,12 @@ type EntryRow = {
   deleted: boolean;
 };
 
-type SettingsRow = {
+export type SettingsRow = {
   data: Partial<Settings> | null;
   updated_at: string;
 };
 
-function rowToEntry(row: EntryRow): WorkEntry {
+export function rowToEntry(row: EntryRow): WorkEntry {
   return {
     id: row.id,
     title: row.title,
@@ -59,7 +59,7 @@ function settingsToData(settings: Settings) {
   };
 }
 
-function dataToSettings(data: Partial<Settings> | null, updatedAt: number): Settings {
+export function dataToSettings(data: Partial<Settings> | null, updatedAt: number): Settings {
   return {
     ...DEFAULT_SETTINGS,
     ...(data ?? {}),

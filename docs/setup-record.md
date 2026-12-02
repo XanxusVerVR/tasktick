@@ -146,6 +146,23 @@ create policy settings_own_settings on public.settings
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.entries to authenticated;
 grant select, insert, update, delete on public.settings to authenticated;
+
+-- Realtime: broadcast this user's entries/settings changes to their other devices
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'entries'
+  ) then
+    alter publication supabase_realtime add table public.entries;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'settings'
+  ) then
+    alter publication supabase_realtime add table public.settings;
+  end if;
+end $$;
 ```
 
 ### 3.4 驗證結果
@@ -157,9 +174,11 @@ grant select, insert, update, delete on public.settings to authenticated;
 | Policy | `entries_own_rows`（ALL / authenticated）、`settings_own_settings`（ALL / authenticated） |
 | Trigger | `entries_touch_updated_at`、`settings_touch_updated_at` |
 | Index | `entries_pkey`、`entries_user_start_idx`、`entries_user_updated_idx`、`settings_pkey` |
+| Realtime publication | `entries` ✅、`settings` ✅（已加入 `supabase_realtime`） |
 
 ### 3.5 設計決策
 - `updated_at` 由 DB trigger 設為 `now()`，避免裝置時鐘誤差；跨裝置合併用伺服器時間 last-write-wins。
+- `entries`／`settings` 已加入 `supabase_realtime` publication；App 訂閱自己 `user_id` 的變更，另一台裝置會即時更新（RLS 仍套用於 Realtime）。
 - `deleted` 為軟刪除 tombstone，刪除也能同步。
 - `tags` 用 `text[]`；`settings.data` 用 `jsonb` 存分類選項、theme、merge 開關等。
 - RLS 只給 `authenticated`；`anon` 即使有 grant 也查不到 rows。
@@ -206,8 +225,8 @@ grant select, insert, update, delete on public.settings to authenticated;
 ## 7. 目前進度
 
 - GitHub repo：已 push `main`（docs 初版 ＋ App 實作 commit）
-- Supabase 專案：已建；Auth（Email 啟用、Confirm email 關閉）、DB schema／RLS／trigger／index 完成並驗證
-- App：auth、timer、entry editor、today/history、摘要（日／週／月／90 天）、settings／theme、IndexedDB 快取＋離線佇列、雲端同步
+- Supabase 專案：已建；Auth（Email 啟用、Confirm email 關閉）、DB schema／RLS／trigger／index／Realtime publication 完成並驗證
+- App：auth、timer（重整後恢復）、entry editor、補登、today/history（可搜尋）、摘要（日／週／月／90 天）、settings／theme、IndexedDB 快取＋離線佇列、雲端同步＋Realtime
 - PWA：manifest、icons、service worker 已產生
 - 本機驗證：`npm run lint`、`npm run build`、`scripts/smoke.mjs`（Playwright，390 px）全通過
 - 部署：GitHub Pages 已啟用（`build_type: workflow`）；`https://xanxusvervr.github.io/tasktick/` 部署成功

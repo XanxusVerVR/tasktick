@@ -308,6 +308,17 @@ console.log(
   "history search cleared:",
   await second.locator(".entry-row").count()
 );
+
+await page.locator(".tabs button").filter({ hasText: "Today" }).click();
+await page.getByRole("button", { name: "+ Add past entry" }).click();
+await page.waitForSelector(".sheet");
+await page.locator(".combobox input").fill("Realtime sync task");
+await page.getByRole("button", { name: "Save", exact: true }).click();
+await page.waitForTimeout(4000);
+console.log(
+  "realtime history entries on second device:",
+  await second.locator(".entry-row").count()
+);
 console.log(
   "second device sync:",
   (await second.locator(".sync-badge").innerText())

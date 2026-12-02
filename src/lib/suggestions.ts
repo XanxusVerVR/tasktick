@@ -1,6 +1,6 @@
 import type { WorkEntry } from "../types";
 import { DAY_MS } from "./time";
-import { normKey } from "./summary";
+import { normKey } from "./text";
 
 export type TitleSuggestion = {
   title: string;

@@ -36,10 +36,32 @@ export async function persistSyncState(state: SyncState): Promise<void> {
   await set(SYNC_KEY, state);
 }
 
+/**
+ * localStorage can throw (private mode, quota, disabled storage).
+ * These small device-local flags then just don't persist; the app keeps working.
+ */
+const local = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string | null): void {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      // ignore: see above
+    }
+  },
+};
+
 export function loadRunning(): Running | null {
+  const raw = local.get(RUNNING_KEY);
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(RUNNING_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as Running;
     return typeof parsed.startedAt === "number" ? parsed : null;
   } catch {
@@ -48,38 +70,20 @@ export function loadRunning(): Running | null {
 }
 
 export function persistRunning(running: Running | null): void {
-  try {
-    if (running) localStorage.setItem(RUNNING_KEY, JSON.stringify(running));
-    else localStorage.removeItem(RUNNING_KEY);
-  } catch {
-    // storage may be unavailable (private mode); timer still works in memory
-  }
+  local.set(RUNNING_KEY, running ? JSON.stringify(running) : null);
 }
 
 export function loadReadOnly(): boolean {
-  try {
-    return localStorage.getItem(READ_ONLY_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return local.get(READ_ONLY_KEY) === "1";
 }
 
 export function persistReadOnly(value: boolean): void {
-  try {
-    if (value) localStorage.setItem(READ_ONLY_KEY, "1");
-    else localStorage.removeItem(READ_ONLY_KEY);
-  } catch {
-    // ignore
-  }
+  local.set(READ_ONLY_KEY, value ? "1" : null);
 }
 
 export function applyTheme(theme: "dark" | "light"): void {
   document.documentElement.setAttribute("data-theme", theme);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", theme === "light" ? "#EEF1F6" : "#0B0F17");
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // ignore
-  }
+  local.set(THEME_KEY, theme);
 }

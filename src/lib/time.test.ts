@@ -11,6 +11,7 @@ import {
   fmtDate,
   fmtDateTime,
   fmtDuration,
+  fmtElapsed,
   fmtHours,
   fmtTime,
   fromGmt8,
@@ -118,6 +119,14 @@ describe("formatting", () => {
 
   it("fmtDuration clamps negatives to 0m", () => {
     expect(fmtDuration(-5 * 60_000)).toBe("0m");
+  });
+
+  it("fmtElapsed shows h:mm:ss, flooring to whole seconds", () => {
+    expect(fmtElapsed(0)).toBe("0:00:00");
+    expect(fmtElapsed(999)).toBe("0:00:00");
+    expect(fmtElapsed((1 * 3600 + 5 * 60 + 9) * 1000)).toBe("1:05:09");
+    expect(fmtElapsed(12 * 3600 * 1000)).toBe("12:00:00");
+    expect(fmtElapsed(-5000)).toBe("0:00:00");
   });
 
   it("fmtHours shows one decimal", () => {

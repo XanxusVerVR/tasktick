@@ -36,6 +36,7 @@ describe("periodRange", () => {
     expect(range).toEqual({
       start: fromGmt8(2026, 12, 3),
       end: fromGmt8(2026, 12, 4),
+      name: "Daily",
       title: "Daily summary (2026-12-03)",
       rangeLabel: "2026-12-03",
       isCurrent: true,
@@ -68,6 +69,13 @@ describe("periodRange", () => {
     expect(range.title).toBe("90-day summary (2026-09-05 – 2026-12-03)");
     expect(range.rangeLabel).toBe("2026-09-05 – 2026-12-03");
     expect(range.isCurrent).toBe(true);
+  });
+
+  it("names each period kind", () => {
+    const names = (["day", "week", "month", "d90"] as const).map(
+      (type) => periodRange(type, defaultCursors()).name
+    );
+    expect(names).toEqual(["Daily", "Weekly", "Monthly", "90-day"]);
   });
 
   it("isCurrent is false for past periods", () => {

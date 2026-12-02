@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Settings, SyncState, WorkEntry } from "../../types";
 import { buildTagPool } from "../../lib/suggestions";
 import { entryCountLabel } from "../../lib/summary";
 import { downloadFile, parseJSONBackup, toCSV, toJSON } from "../../lib/export";
-import { fmtDate, fmtDateTime, retentionCutoffMs } from "../../lib/time";
+import { fmtDate, fmtDateTime, RETENTION_YEARS, retentionCutoffMs } from "../../lib/time";
+import { includesText } from "../../lib/text";
+import { InlineAdd } from "../../components/InlineAdd";
+import { SwitchLine } from "../../components/SwitchLine";
 
 type Props = {
   settings: Settings;
@@ -30,22 +33,13 @@ export function SettingsView({
   onSyncNow,
   onSignOut,
 }: Props) {
-  const [optionInput, setOptionInput] = useState("");
   const [importMessage, setImportMessage] = useState("");
   const fileInput = useRef<HTMLInputElement | null>(null);
-  const tagPool = buildTagPool(entries);
+  const tagPool = useMemo(() => buildTagPool(entries), [entries]);
 
-  const addOption = () => {
-    const clean = optionInput.trim().replace(/\s+/g, " ");
-    if (!clean) return;
-    if (settings.categoryOptions.some((o) => o.toLowerCase() === clean.toLowerCase())) {
-      setOptionInput("");
-      return;
-    }
-    onSettingsChange({
-      categoryOptions: [...settings.categoryOptions, clean],
-    });
-    setOptionInput("");
+  const addOption = (option: string) => {
+    if (includesText(settings.categoryOptions, option)) return;
+    onSettingsChange({ categoryOptions: [...settings.categoryOptions, option] });
   };
 
   const removeOption = (option: string) => {
@@ -72,15 +66,7 @@ export function SettingsView({
     <div className="stack">
       <div className="card">
         <div className="chart-title">Device</div>
-        <div className="switchline">
-          <span>Read-only on this device</span>
-          <button
-            type="button"
-            className={`switch${readOnly ? " on" : ""}`}
-            aria-pressed={readOnly}
-            onClick={() => onReadOnlyChange(!readOnly)}
-          />
-        </div>
+        <SwitchLine label="Read-only on this device" on={readOnly} onToggle={onReadOnlyChange} />
         <div className="muted small">
           Local to this device; not synced. Viewing, copying and exporting still work.
         </div>
@@ -115,24 +101,7 @@ export function SettingsView({
               ))}
             </div>
           )}
-          <div className="inline-add">
-            <input
-              className="input"
-              type="text"
-              value={optionInput}
-              placeholder="Add option"
-              onChange={(event) => setOptionInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  addOption();
-                }
-              }}
-            />
-            <button type="button" className="btn ghost small" onClick={addOption}>
-              Add
-            </button>
-          </div>
+          <InlineAdd placeholder="Add option" onAdd={addOption} />
         </div>
       </div>
 
@@ -169,17 +138,11 @@ export function SettingsView({
             Light
           </button>
         </div>
-        <div className="switchline">
-          <span>Merge by category</span>
-          <button
-            type="button"
-            className={`switch${settings.mergeByCategory ? " on" : ""}`}
-            aria-pressed={settings.mergeByCategory}
-            onClick={() =>
-              onSettingsChange({ mergeByCategory: !settings.mergeByCategory })
-            }
-          />
-        </div>
+        <SwitchLine
+          label="Merge by category"
+          on={settings.mergeByCategory}
+          onToggle={(mergeByCategory) => onSettingsChange({ mergeByCategory })}
+        />
       </div>
 
       <div className="card">
@@ -205,7 +168,7 @@ export function SettingsView({
       <div className="card">
         <div className="chart-title">Data retention</div>
         <div className="sync-line">
-          Keeps entries from the last 2 years (since {fmtDate(retentionCutoffMs())}).
+          Keeps entries from the last {RETENTION_YEARS} years (since {fmtDate(retentionCutoffMs())}).
           Older entries are removed on sync and by a daily database job.
         </div>
         <button type="button" className="btn ghost" onClick={onSyncNow}>

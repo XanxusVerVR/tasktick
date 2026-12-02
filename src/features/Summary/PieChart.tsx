@@ -1,7 +1,14 @@
 import { useRef } from "react";
-import { Chart as ChartJS, ArcElement, DoughnutController, Tooltip, Legend } from "chart.js";
+import {
+  Chart as ChartJS,
+  ArcElement,
+  DoughnutController,
+  Tooltip,
+  Legend,
+  type TooltipItem,
+} from "chart.js";
 import { Doughnut } from "react-chartjs-2";
-import type { SummaryRow } from "../../lib/summary";
+import { entryCountLabel, type SummaryRow } from "../../lib/summary";
 import { fmtDuration } from "../../lib/time";
 import { colorForLabel } from "./chartColors";
 
@@ -14,7 +21,7 @@ type Props = {
 };
 
 export function PieChart({ rows, theme, onSelect }: Props) {
-  const chartRef = useRef<any>(null);
+  const chartRef = useRef<ChartJS<"doughnut">>(null);
   const colors = rows.map((row) => colorForLabel(row.label));
 
   const data = {
@@ -41,9 +48,9 @@ export function PieChart({ rows, theme, onSelect }: Props) {
         titleColor: "#F9FAFB",
         bodyColor: "#F9FAFB",
         callbacks: {
-          label: (ctx: any) => {
+          label: (ctx: TooltipItem<"doughnut">) => {
             const row = rows[ctx.dataIndex];
-            return `${fmtDuration(row.ms)} (${row.count} entries)`;
+            return `${fmtDuration(row.ms)} (${entryCountLabel(row.count)})`;
           },
         },
       },

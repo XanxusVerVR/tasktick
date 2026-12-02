@@ -1,5 +1,7 @@
 import type { WorkEntry } from "../types";
 import { fmtDateTime, fmtDuration, fmtTime } from "./time";
+import { byStartAsc, groupBy, totalMs } from "./entries";
+import { normKey } from "./text";
 
 export type SummaryRow = {
   key: string;
@@ -11,10 +13,6 @@ export type SummaryRow = {
   isOther?: boolean;
 };
 
-export function normKey(value: string | undefined | null): string {
-  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-}
-
 function latestEntry(entries: WorkEntry[]): WorkEntry {
   return entries.reduce((a, b) => (b.start >= a.start ? b : a));
 }
@@ -23,16 +21,10 @@ export function groupEntries(
   entries: WorkEntry[],
   mergeByCategory: boolean
 ): SummaryRow[] {
-  const map = new Map<string, WorkEntry[]>();
-  for (const entry of entries) {
+  const map = groupBy(entries, (entry) => {
     const cat = normKey(entry.category);
-    const key = mergeByCategory
-      ? `cat:${cat}`
-      : `item:${normKey(entry.title)}\u0000${cat}`;
-    const list = map.get(key) ?? [];
-    list.push(entry);
-    map.set(key, list);
-  }
+    return mergeByCategory ? `cat:${cat}` : `item:${normKey(entry.title)}\u0000${cat}`;
+  });
 
   const rows: SummaryRow[] = [];
   for (const [key, list] of map) {
@@ -49,10 +41,10 @@ export function groupEntries(
     rows.push({
       key,
       label,
-      ms: list.reduce((sum, e) => sum + Math.max(0, e.end - e.start), 0),
+      ms: totalMs(list),
       count: list.length,
       tags,
-      entries: list.sort((a, b) => a.start - b.start),
+      entries: list.sort(byStartAsc),
     });
   }
 
@@ -68,21 +60,14 @@ export type TitleGroup = {
 };
 
 export function groupByTitle(entries: WorkEntry[]): TitleGroup[] {
-  const map = new Map<string, WorkEntry[]>();
-  for (const entry of entries) {
-    const key = normKey(entry.title);
-    const list = map.get(key) ?? [];
-    list.push(entry);
-    map.set(key, list);
-  }
-  return [...map.values()]
+  return [...groupBy(entries, (entry) => normKey(entry.title)).values()]
     .map((list) => {
       const latest = latestEntry(list);
       return {
         title: latest.title.trim(),
-        ms: list.reduce((sum, e) => sum + Math.max(0, e.end - e.start), 0),
+        ms: totalMs(list),
         count: list.length,
-        entries: list.sort((a, b) => a.start - b.start),
+        entries: list.sort(byStartAsc),
       };
     })
     .sort((a, b) => b.ms - a.ms || a.title.localeCompare(b.title));
@@ -112,7 +97,7 @@ export function topRows(rows: SummaryRow[], limit = 10): SummaryRow[] {
     ms: rest.reduce((sum, r) => sum + r.ms, 0),
     count: rest.reduce((sum, r) => sum + r.count, 0),
     tags: unionTags(entries),
-    entries: entries.sort((a, b) => a.start - b.start),
+    entries: entries.sort(byStartAsc),
     isOther: true,
   });
   return top;
@@ -122,10 +107,14 @@ export function entryCountLabel(count: number): string {
   return count === 1 ? "1 entry" : `${count} entries`;
 }
 
+/** One row as text, without the list number: "Docs [x]  1h 30m (2 entries)". */
+export function rowText(row: SummaryRow, includeTags: boolean): string {
+  const tags = includeTags && row.tags.length ? ` [${row.tags.join(", ")}]` : "";
+  return `${row.label}${tags}  ${fmtDuration(row.ms)} (${entryCountLabel(row.count)})`;
+}
+
 export function summaryLine(row: SummaryRow, includeTags: boolean, index: number): string {
-  const tags =
-    includeTags && row.tags.length ? ` [${row.tags.join(", ")}]` : "";
-  return `${index + 1}. ${row.label}${tags}  ${fmtDuration(row.ms)} (${entryCountLabel(row.count)})`;
+  return `${index + 1}. ${rowText(row, includeTags)}`;
 }
 
 export type SummaryTextInput = {
@@ -143,11 +132,10 @@ export function buildSummaryText(input: SummaryTextInput): string {
     return `${title}\nNo records for this period.`;
   }
 
-  const totalMs = entries.reduce((sum, e) => sum + Math.max(0, e.end - e.start), 0);
   const displayRows = includeNotes ? rows : topRows(rows, limit);
   const lines = [
     title,
-    `Total: ${fmtDuration(totalMs)} (${entryCountLabel(entries.length)})`,
+    `Total: ${fmtDuration(totalMs(entries))} (${entryCountLabel(entries.length)})`,
     "",
     ...displayRows.map((row, i) => summaryLine(row, includeTags, i)),
   ];
@@ -155,7 +143,7 @@ export function buildSummaryText(input: SummaryTextInput): string {
   if (includeNotes) {
     const notes = entries
       .filter((e) => (e.note ?? "").trim().length > 0)
-      .sort((a, b) => a.start - b.start);
+      .sort(byStartAsc);
     if (notes.length > 0) {
       lines.push("", "Notes:");
       for (const entry of notes) {

@@ -4,7 +4,7 @@ import {
   entryCountLabel,
   groupByTitle,
   groupEntries,
-  normKey,
+  rowText,
   summaryLine,
   topRows,
   unionTags,
@@ -14,17 +14,6 @@ import { fromGmt8 } from "./time";
 import { HOUR, MIN, makeEntry } from "../test/fixtures";
 
 const at = (h: number, mi = 0) => fromGmt8(2026, 12, 3, h, mi);
-
-describe("normKey", () => {
-  it("trims, collapses whitespace and lowercases", () => {
-    expect(normKey("  Write   Docs ")).toBe("write docs");
-  });
-
-  it("treats null and undefined as empty", () => {
-    expect(normKey(null)).toBe("");
-    expect(normKey(undefined)).toBe("");
-  });
-});
 
 describe("groupEntries by item", () => {
   it("groups by normalized title + category and sorts by total time", () => {
@@ -187,6 +176,10 @@ describe("summaryLine", () => {
 
   it("adds tags when asked", () => {
     expect(summaryLine(row, true, 2)).toBe("3. Docs [x, y]  1h 30m (2 entries)");
+  });
+
+  it("rowText is the same line without the number", () => {
+    expect(rowText(row, true)).toBe("Docs [x, y]  1h 30m (2 entries)");
   });
 
   it("omits the tag block when there are no tags", () => {

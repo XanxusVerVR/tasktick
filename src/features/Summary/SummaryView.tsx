@@ -14,11 +14,16 @@ import {
   entryCountLabel,
   groupByTitle,
   groupEntries,
-  summaryLine,
+  rowText,
   topRows,
   type SummaryRow,
 } from "../../lib/summary";
+import { byStartAsc, durationMs, totalMs } from "../../lib/entries";
 import { fmtDateTime, fmtDuration, fmtTime } from "../../lib/time";
+import { EntryRow } from "../../components/EntryRow";
+import { Sheet } from "../../components/Sheet";
+import { ShareActions } from "../../components/ShareActions";
+import { SwitchLine } from "../../components/SwitchLine";
 import { PieChart } from "./PieChart";
 import { DailyBarChart } from "./DailyBarChart";
 import { ItemRankingBar } from "./ItemRankingBar";
@@ -31,6 +36,16 @@ type Props = {
 };
 
 type DetailState = { title: string; entries: WorkEntry[] } | null;
+
+const PERIODS: [PeriodType, string][] = [
+  ["day", "Day"],
+  ["week", "Week"],
+  ["month", "Month"],
+  ["d90", "90 days"],
+];
+
+/** Rows shown in charts and (without notes) in the text summary. */
+const TOP_ROWS = 10;
 
 export function SummaryView({
   entries,
@@ -45,7 +60,6 @@ export function SummaryView({
   }));
   const [detail, setDetail] = useState<DetailState>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [toast, setToast] = useState("");
 
   const range = periodRange(period, cursor);
   const periodEntries = useMemo(
@@ -55,22 +69,19 @@ export function SummaryView({
           (entry) =>
             !entry.deleted && entry.start >= range.start && entry.start < range.end
         )
-        .sort((a, b) => a.start - b.start),
+        .sort(byStartAsc),
     [entries, range.start, range.end]
   );
   const rows = useMemo(
     () => groupEntries(periodEntries, settings.mergeByCategory),
     [periodEntries, settings.mergeByCategory]
   );
-  const chartRows = useMemo(() => topRows(rows, 10), [rows]);
+  const chartRows = useMemo(() => topRows(rows, TOP_ROWS), [rows]);
   const categoryRows = useMemo(
-    () => topRows(groupEntries(periodEntries, true), 10),
+    () => topRows(groupEntries(periodEntries, true), TOP_ROWS),
     [periodEntries]
   );
-  const tableRows = useMemo(
-    () => (settings.includeNotes ? rows : topRows(rows, 10)),
-    [rows, settings.includeNotes]
-  );
+  const tableRows = settings.includeNotes ? rows : chartRows;
   const summaryText = useMemo(
     () =>
       buildSummaryText({
@@ -96,60 +107,12 @@ export function SummaryView({
         const list = periodEntries.filter(
           (entry) => entry.start >= bucket.start && entry.start < bucket.end
         );
-        return {
-          ms: list.reduce((sum, entry) => sum + (entry.end - entry.start), 0),
-          count: list.length,
-          entries: list,
-        };
+        return { ms: totalMs(list), count: list.length, entries: list };
       }),
     [buckets, periodEntries]
   );
 
   const quick = quickOptions(period);
-  const currentKey =
-    period === "day"
-      ? cursor.day
-      : period === "week"
-        ? cursor.week
-        : period === "month"
-          ? cursor.month
-          : cursor.d90;
-  const quickActive = quick.map((option) =>
-    period === "day"
-      ? option.cursor.day === currentKey
-      : period === "week"
-        ? option.cursor.week === currentKey
-        : period === "month"
-          ? option.cursor.month === currentKey
-          : option.cursor.d90 === currentKey
-  );
-
-  const flash = (message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(""), 2200);
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(summaryText);
-      flash("Copied");
-    } catch {
-      flash("Copy failed");
-    }
-  };
-
-  const share = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: range.title, text: summaryText });
-      } catch {
-        // user dismissed the share sheet
-      }
-      return;
-    }
-    await copy();
-  };
-
   const openRow = (row: SummaryRow) => {
     setExpanded((current) => {
       const next = new Set(current);
@@ -162,14 +125,7 @@ export function SummaryView({
   return (
     <div className="stack">
       <div className="seg">
-        {(
-          [
-            ["day", "Day"],
-            ["week", "Week"],
-            ["month", "Month"],
-            ["d90", "90 days"],
-          ] as [PeriodType, string][]
-        ).map(([value, label]) => (
+        {PERIODS.map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -191,7 +147,7 @@ export function SummaryView({
           ‹
         </button>
         <div className="mid">
-          {range.title.replace(/ summary.*$/, "")}
+          {range.name}
           <small>{range.rangeLabel}</small>
         </div>
         <button
@@ -206,11 +162,11 @@ export function SummaryView({
       </div>
 
       <div className="quick">
-        {quick.map((option, index) => (
+        {quick.map((option) => (
           <button
             key={option.label}
             type="button"
-            className={quickActive[index] ? "on" : ""}
+            className={option.cursor[period] === cursor[period] ? "on" : ""}
             onClick={() => setCursor(option.cursor)}
           >
             {option.label}
@@ -283,18 +239,11 @@ export function SummaryView({
           </div>
 
           <div className="card summary-card">
-            <div className="switchline">
-              <span>Merge by category</span>
-              <button
-                type="button"
-                className={`switch${settings.mergeByCategory ? " on" : ""}`}
-                aria-label="Merge by category"
-                aria-pressed={settings.mergeByCategory}
-                onClick={() =>
-                  onSettingsChange({ mergeByCategory: !settings.mergeByCategory })
-                }
-              />
-            </div>
+            <SwitchLine
+              label="Merge by category"
+              on={settings.mergeByCategory}
+              onToggle={(mergeByCategory) => onSettingsChange({ mergeByCategory })}
+            />
             <label className="checkline">
               <input
                 type="checkbox"
@@ -318,26 +267,19 @@ export function SummaryView({
 
             <div className="summary-meta">
               <span>
-                Total: {fmtDuration(periodEntries.reduce((sum, e) => sum + (e.end - e.start), 0))}
+                Total: {fmtDuration(totalMs(periodEntries))}
               </span>
-              <span>{periodEntries.length} entries</span>
+              <span>{entryCountLabel(periodEntries.length)}</span>
             </div>
 
             <pre className="summary-box">{summaryText}</pre>
 
-            <div className="actions">
-              <button type="button" className="btn ghost" onClick={copy}>
-                Copy
-              </button>
-              <button type="button" className="btn primary" onClick={share}>
-                Share
-              </button>
-            </div>
+            <ShareActions title={range.title} text={summaryText} />
           </div>
 
           <div className="card">
             <div className="chart-title">Rows</div>
-            {tableRows.map((row, index) => (
+            {tableRows.map((row) => (
               <div key={row.key} className="summary-group">
                 <button
                   type="button"
@@ -345,7 +287,7 @@ export function SummaryView({
                   onClick={() => openRow(row)}
                 >
                   <span className="summary-row-label">
-                    {summaryLine(row, settings.includeTags, index).replace(/^[0-9]+\. /, "")}
+                    {rowText(row, settings.includeTags)}
                   </span>
                   <span className="summary-caret">
                     {expanded.has(row.key) ? "Tap to collapse" : "Tap to expand"}
@@ -374,7 +316,7 @@ export function SummaryView({
                         <span className="group-entry-time">
                           {fmtDateTime(entry.start)}–{fmtTime(entry.end)}
                         </span>
-                        <span className="dur">{fmtDuration(entry.end - entry.start)}</span>
+                        <span className="dur">{fmtDuration(durationMs(entry))}</span>
                       </div>
                     ))}
                   </div>
@@ -386,45 +328,17 @@ export function SummaryView({
       )}
 
       {detail && (
-        <div className="overlay" role="dialog" aria-modal="true">
-          <div className="sheet">
-            <div className="sheet-handle" />
-            <div className="sheet-head">
-              <h3>{detail.title}</h3>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setDetail(null)}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="muted small">
-              {fmtDuration(detail.entries.reduce((sum, e) => sum + (e.end - e.start), 0))} ·{" "}
-              {detail.entries.length} entries
-            </div>
-            <div className="list">
-              {detail.entries.map((entry) => (
-                <div key={entry.id} className="entry-row static">
-                  <div className="entry-main">
-                    <div className="entry-title">{entry.title}</div>
-                    <div className="entry-meta">
-                      {fmtDateTime(entry.start)}–{fmtTime(entry.end)}
-                      {entry.category ? ` · ${entry.category}` : ""}
-                    </div>
-                  </div>
-                  <div className="entry-right">
-                    <span className="dur">{fmtDuration(entry.end - entry.start)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+        <Sheet title={detail.title} onClose={() => setDetail(null)}>
+          <div className="muted small">
+            {fmtDuration(totalMs(detail.entries))} · {entryCountLabel(detail.entries.length)}
           </div>
-        </div>
+          <div className="list">
+            {detail.entries.map((entry) => (
+              <EntryRow key={entry.id} entry={entry} showDate compact />
+            ))}
+          </div>
+        </Sheet>
       )}
-
-      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }

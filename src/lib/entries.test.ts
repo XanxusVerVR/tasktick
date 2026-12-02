@@ -1,11 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { byStartDesc, upsertEntries } from "./entries";
+import { byStartAsc, byStartDesc, durationMs, groupBy, totalMs, upsertEntries } from "./entries";
 import { makeEntry } from "../test/fixtures";
 
 describe("byStartDesc", () => {
   it("sorts newest first", () => {
     const list = [makeEntry({ id: "a", start: 1 }), makeEntry({ id: "b", start: 3 }), makeEntry({ id: "c", start: 2 })];
     expect(list.sort(byStartDesc).map((e) => e.id)).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("byStartAsc", () => {
+  it("sorts oldest first", () => {
+    const list = [makeEntry({ id: "a", start: 3 }), makeEntry({ id: "b", start: 1 })];
+    expect(list.sort(byStartAsc).map((e) => e.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("durationMs / totalMs", () => {
+  it("measure entries and clamp malformed ones to 0", () => {
+    expect(durationMs({ start: 100, end: 250 })).toBe(150);
+    expect(durationMs({ start: 250, end: 100 })).toBe(0);
+    expect(totalMs([{ start: 0, end: 10 }, { start: 5, end: 25 }, { start: 9, end: 1 }])).toBe(30);
+    expect(totalMs([])).toBe(0);
+  });
+});
+
+describe("groupBy", () => {
+  it("keeps first-seen key order and item order", () => {
+    const groups = groupBy(["b1", "a1", "b2", "c1", "a2"], (s) => s[0]);
+    expect([...groups.entries()]).toEqual([
+      ["b", ["b1", "b2"]],
+      ["a", ["a1", "a2"]],
+      ["c", ["c1"]],
+    ]);
   });
 });
 

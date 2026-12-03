@@ -1,4 +1,4 @@
-import type { Running } from "../types";
+import type { Running, Segment } from "../types";
 
 /** All date math and formatting is fixed to GMT+8 (Asia/Taipei has no DST). */
 export const GMT8_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -139,14 +139,30 @@ export function fmtDuration(ms: number): string {
   return `${h}h ${pad(m)}m`;
 }
 
+/**
+ * The timer's active stretches as of `now`: the finished ones plus the
+ * current one, if running, ending at `now`. Empty stretches are dropped.
+ */
+export function runningSegments(running: Running, now: number): Segment[] {
+  const all =
+    running.resumedAt === null
+      ? running.segments
+      : [...running.segments, { start: running.resumedAt, end: now }];
+  return all.filter((segment) => segment.end > segment.start);
+}
+
 /** Active (unpaused) time on a running timer at `now`, in milliseconds. */
-export function runningElapsed(
-  running: Pick<Running, "elapsedMs" | "resumedAt">,
-  now: number
-): number {
-  const current =
-    running.resumedAt === null ? 0 : Math.max(0, now - running.resumedAt);
-  return Math.max(0, running.elapsedMs) + current;
+export function runningElapsed(running: Running, now: number): number {
+  return runningSegments(running, now).reduce(
+    (sum, segment) => sum + segment.end - segment.start,
+    0
+  );
+}
+
+/** When a paused timer was paused (its last stretch's end), else null. */
+export function pausedSince(running: Running): number | null {
+  if (running.resumedAt !== null) return null;
+  return running.segments.at(-1)?.end ?? running.startedAt;
 }
 
 /** Running-timer clock: "1:05:09" (hours not padded, never negative). */

@@ -149,8 +149,8 @@ describe("buildCategoryOptions", () => {
     ]);
   });
 
-  it("falls back to the configured category name when there is nothing else", () => {
-    expect(buildCategoryOptions([], [], "Project")).toEqual(["Project"]);
+  it("is empty when nothing is configured or used yet", () => {
+    expect(buildCategoryOptions([], [])).toEqual([]);
     expect(buildCategoryOptions([], ["Archive"])).toEqual(["Archive"]);
   });
 });

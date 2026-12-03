@@ -7,7 +7,9 @@ import {
 } from "../../lib/suggestions";
 import {
   AUTO_STOP_HOURS,
+  fmtDateTime,
   fmtDuration,
+  fmtTime,
   fromInputDateTime,
   toInputDateTime,
 } from "../../lib/time";
@@ -16,13 +18,15 @@ import { InlineAdd } from "../../components/InlineAdd";
 import { Sheet } from "../../components/Sheet";
 import { CategorySelect } from "./CategorySelect";
 import { TitleCombobox } from "./TitleCombobox";
-import { buildEntryFromForm } from "./entryForm";
+import { buildEntryFromForm, buildSegmentEntries } from "./entryForm";
 
 type Props = {
   draft: EditorDraft;
   entries: WorkEntry[];
   settings: Settings;
   onSave: (entry: WorkEntry) => void;
+  /** Saves a paused-and-resumed timer's entries, one per active stretch. */
+  onSaveMany: (entries: WorkEntry[]) => void;
   onDelete?: (entry: WorkEntry) => void;
   onClose: () => void;
 };
@@ -32,6 +36,7 @@ export function EntryEditor({
   entries,
   settings,
   onSave,
+  onSaveMany,
   onDelete,
   onClose,
 }: Props) {
@@ -39,18 +44,17 @@ export function EntryEditor({
   const history = useMemo(() => buildTitleHistory(entries), [entries]);
   const tagPool = useMemo(() => buildTagPool(entries), [entries]);
   const categoryOptions = useMemo(
-    () =>
-      buildCategoryOptions(
-        entries,
-        settings.categoryOptions,
-        settings.categoryName
-      ),
-    [entries, settings.categoryOptions, settings.categoryName]
+    () => buildCategoryOptions(entries, settings.categoryOptions),
+    [entries, settings.categoryOptions]
   );
 
   const [title, setTitle] = useState(initial.title);
+  // New entries start on the most recent category; an existing entry keeps
+  // what it has, so editing one without a category never invents one.
   const [category, setCategory] = useState(
-    initial.category ?? categoryOptions[0] ?? ""
+    draft.mode === "new"
+      ? initial.category ?? categoryOptions[0] ?? ""
+      : initial.category ?? ""
   );
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [note, setNote] = useState(initial.note ?? "");
@@ -70,7 +74,15 @@ export function EntryEditor({
     setTags((current) => (includesText(current, tag) ? current : [...current, tag]));
   };
 
+  const segments = draft.segments;
+
   const handleSave = () => {
+    if (segments) {
+      const many = buildSegmentEntries(segments, { title, category, tags, note });
+      if (many.ok) onSaveMany(many.entries);
+      else setError(many.error);
+      return;
+    }
     const result = buildEntryFromForm(draft, {
       title,
       category,
@@ -88,9 +100,15 @@ export function EntryEditor({
       title={draft.mode === "new" ? "What were you working on?" : "Edit entry"}
       onClose={onClose}
     >
-      {draft.autoStopped && (
+      {draft.autoStopped === "limit" && (
         <div className="hint">
-          Timer auto-stopped after {AUTO_STOP_HOURS} hours. Adjust the end time if it actually ended earlier.
+          Timer auto-stopped after {AUTO_STOP_HOURS} hours.
+          {!segments && " Adjust the end time if it actually ended earlier."}
+        </div>
+      )}
+      {draft.autoStopped === "paused" && (
+        <div className="hint">
+          Timer auto-stopped after being paused for {AUTO_STOP_HOURS} hours. Only the time before the pause is kept.
         </div>
       )}
 
@@ -160,32 +178,50 @@ export function EntryEditor({
         />
       </div>
 
-      <div className="field-grid">
+      {segments ? (
         <div className="field">
-          <label>Start</label>
-          <input
-            className="input"
-            type="datetime-local"
-            step={1}
-            value={startInput}
-            onChange={(event) => setStartInput(event.target.value)}
-          />
+          <label>Time (paused {segments.length - 1}×, saved as {segments.length} entries)</label>
+          <ul className="segment-list">
+            {segments.map((segment) => (
+              <li key={segment.start}>
+                {fmtDateTime(segment.start)}–{fmtTime(segment.end)} · {fmtDuration(segment.end - segment.start)}
+              </li>
+            ))}
+          </ul>
+          <div className="muted small">
+            Duration: {fmtDuration(segments.reduce((sum, s) => sum + s.end - s.start, 0))}
+          </div>
         </div>
-        <div className="field">
-          <label>End</label>
-          <input
-            className="input"
-            type="datetime-local"
-            step={1}
-            value={endInput}
-            onChange={(event) => setEndInput(event.target.value)}
-          />
-        </div>
-      </div>
+      ) : (
+        <>
+          <div className="field-grid">
+            <div className="field">
+              <label>Start</label>
+              <input
+                className="input"
+                type="datetime-local"
+                step={1}
+                value={startInput}
+                onChange={(event) => setStartInput(event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label>End</label>
+              <input
+                className="input"
+                type="datetime-local"
+                step={1}
+                value={endInput}
+                onChange={(event) => setEndInput(event.target.value)}
+              />
+            </div>
+          </div>
 
-      <div className="muted small">
-        Duration: {fmtDuration((fromInputDateTime(endInput) ?? 0) - (fromInputDateTime(startInput) ?? 0))}
-      </div>
+          <div className="muted small">
+            Duration: {fmtDuration((fromInputDateTime(endInput) ?? 0) - (fromInputDateTime(startInput) ?? 0))}
+          </div>
+        </>
+      )}
 
       {error && <div className="error">{error}</div>}
 

@@ -1,5 +1,5 @@
 import { get, set } from "idb-keyval";
-import type { Running, Settings, SyncState, WorkEntry } from "../types";
+import type { Running, Segment, Settings, SyncState, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 
 const ENTRIES_KEY = "tasktick:entries";
@@ -68,25 +68,47 @@ const local = {
   },
 };
 
+function isSegment(value: unknown): value is Segment {
+  const segment = value as Segment | null;
+  return (
+    typeof segment?.start === "number" &&
+    typeof segment.end === "number" &&
+    Number.isFinite(segment.start) &&
+    segment.end > segment.start
+  );
+}
+
+/**
+ * The finished stretches of a stored timer. Timers from before stretches were
+ * kept have none (never paused), or only a total `elapsedMs` of active time,
+ * which becomes one stretch from the start.
+ */
+function storedSegments(parsed: { segments?: unknown; elapsedMs?: unknown }, startedAt: number): Segment[] {
+  if (Array.isArray(parsed.segments)) return parsed.segments.filter(isSegment);
+  const elapsed = parsed.elapsedMs;
+  if (typeof elapsed === "number" && Number.isFinite(elapsed) && elapsed > 0) {
+    return [{ start: startedAt, end: startedAt + elapsed }];
+  }
+  return [];
+}
+
 export function loadRunning(): Running | null {
   const raw = local.get(RUNNING_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<Running> & { paused?: boolean };
+    const parsed = JSON.parse(raw) as Partial<Running> & {
+      paused?: boolean;
+      elapsedMs?: unknown;
+    };
     if (typeof parsed.startedAt !== "number") return null;
-    // Timers stored by the previous version have no pause fields: treat them
-    // as one uninterrupted segment starting at `startedAt`.
-    const elapsedMs =
-      typeof parsed.elapsedMs === "number" && Number.isFinite(parsed.elapsedMs)
-        ? parsed.elapsedMs
-        : 0;
+    const startedAt = parsed.startedAt;
     const resumedAt =
       parsed.resumedAt === null || parsed.paused === true
         ? null
         : typeof parsed.resumedAt === "number"
           ? parsed.resumedAt
-          : parsed.startedAt;
-    return { startedAt: parsed.startedAt, elapsedMs, resumedAt };
+          : startedAt;
+    return { startedAt, segments: storedSegments(parsed, startedAt), resumedAt };
   } catch {
     return null;
   }

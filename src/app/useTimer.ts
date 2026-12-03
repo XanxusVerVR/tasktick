@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EditorDraft, Running } from "../types";
 import { loadRunning, persistRunning } from "../lib/db";
-import { runningElapsed } from "../lib/time";
-import { autoStopDraft, newEntryDraft } from "./drafts";
+import { autoStopDraft, stopDraft } from "./drafts";
 
 const AUTO_STOP_CHECK_MS = 30_000;
 
 /**
- * The one-tap timer. Pausing freezes the active time; resuming starts a new
- * segment. Stopping it (by hand or by the 8-hour auto-stop) hands a draft
- * entry to `openEditor`, which must be a stable function. The draft's range
- * covers only active (unpaused) time.
+ * The one-tap timer. Pausing closes the current active stretch; resuming
+ * starts a new one. Stopping it (by hand, after 8 hours of active time, or
+ * after 8 hours paused) hands a draft to `openEditor`, which must be a stable
+ * function. The draft keeps real times: one entry per active stretch, so
+ * paused gaps are never saved as work.
  */
 export function useTimer(openEditor: (draft: EditorDraft) => void) {
   const [running, setRunningState] = useState<Running | null>(null);
@@ -51,21 +51,16 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
     return () => window.clearInterval(id);
   }, [running, setRunning, openEditor]);
 
-  const start = useCallback(
-    () =>
-      setRunning({
-        startedAt: Date.now(),
-        elapsedMs: 0,
-        resumedAt: Date.now(),
-      }),
-    [setRunning]
-  );
+  const start = useCallback(() => {
+    const now = Date.now();
+    setRunning({ startedAt: now, segments: [], resumedAt: now });
+  }, [setRunning]);
 
   const pause = useCallback(() => {
     if (!running || running.resumedAt === null) return;
     setRunning({
       ...running,
-      elapsedMs: runningElapsed(running, Date.now()),
+      segments: [...running.segments, { start: running.resumedAt, end: Date.now() }],
       resumedAt: null,
     });
   }, [running, setRunning]);
@@ -78,9 +73,8 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
   const stop = useCallback(
     (endMs: number) => {
       if (!running) return;
-      const active = runningElapsed(running, endMs);
       setRunning(null);
-      openEditor(newEntryDraft(running.startedAt, running.startedAt + active));
+      openEditor(stopDraft(running, endMs));
     },
     [running, setRunning, openEditor]
   );

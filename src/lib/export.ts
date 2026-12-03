@@ -89,7 +89,12 @@ export function parseJSONBackup(text: string): WorkEntry[] {
     if (!raw || typeof raw !== "object") continue;
     const row = raw as Record<string, unknown>;
     const title = typeof row.title === "string" ? row.title.trim() : "";
-    if (!title) continue;
+    const category =
+      typeof row.category === "string" && row.category.trim()
+        ? row.category.trim()
+        : undefined;
+    // The work name is optional; an entry needs a name or a category.
+    if (!title && !category) continue;
     const start = toMs(row.start);
     const end = toMs(row.end);
     if (start === null || end === null || end <= start) continue;
@@ -99,10 +104,7 @@ export function parseJSONBackup(text: string): WorkEntry[] {
           ? row.id
           : crypto.randomUUID(),
       title,
-      category:
-        typeof row.category === "string" && row.category.trim()
-          ? row.category.trim()
-          : undefined,
+      category,
       tags: Array.isArray(row.tags)
         ? row.tags.filter((tag): tag is string => typeof tag === "string")
         : [],

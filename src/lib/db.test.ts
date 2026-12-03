@@ -88,21 +88,36 @@ describe("IndexedDB-backed state", () => {
 
 describe("running timer", () => {
   it("round-trips and clears", () => {
-    persistRunning({ startedAt: 123, elapsedMs: 45, resumedAt: 120 });
-    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 45, resumedAt: 120 });
+    const running = { startedAt: 100, segments: [{ start: 100, end: 110 }], resumedAt: 120 };
+    persistRunning(running);
+    expect(loadRunning()).toEqual(running);
     persistRunning(null);
     expect(loadRunning()).toBeNull();
     expect(localStorage.getItem("tasktick-running")).toBeNull();
   });
 
-  it("normalizes the old shape and paused timers", () => {
+  it("normalizes older shapes and paused timers", () => {
+    // Before pausing existed: one running stretch from the start.
     localStorage.setItem("tasktick-running", JSON.stringify({ startedAt: 123 }));
-    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 0, resumedAt: 123 });
+    expect(loadRunning()).toEqual({ startedAt: 123, segments: [], resumedAt: 123 });
+    // Total-only pause format: the banked time becomes one stretch.
     localStorage.setItem(
       "tasktick-running",
       JSON.stringify({ startedAt: 123, elapsedMs: 10, resumedAt: null })
     );
-    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 10, resumedAt: null });
+    expect(loadRunning()).toEqual({ startedAt: 123, segments: [{ start: 123, end: 133 }], resumedAt: null });
+  });
+
+  it("drops malformed or empty stretches", () => {
+    localStorage.setItem(
+      "tasktick-running",
+      JSON.stringify({
+        startedAt: 100,
+        segments: [{ start: 100, end: 150 }, { start: 160, end: 160 }, { start: "x", end: 1 }, null],
+        resumedAt: null,
+      })
+    );
+    expect(loadRunning()).toEqual({ startedAt: 100, segments: [{ start: 100, end: 150 }], resumedAt: null });
   });
 
   it("ignores corrupt or wrongly shaped values", () => {
@@ -137,7 +152,7 @@ describe("when localStorage is unavailable", () => {
 
     expect(loadRunning()).toBeNull();
     expect(loadReadOnly()).toBe(false);
-    expect(() => persistRunning({ startedAt: 1, elapsedMs: 0, resumedAt: 1 })).not.toThrow();
+    expect(() => persistRunning({ startedAt: 1, segments: [], resumedAt: 1 })).not.toThrow();
     expect(() => persistRunning(null)).not.toThrow();
     expect(() => persistReadOnly(true)).not.toThrow();
     expect(() => applyTheme("light")).not.toThrow();

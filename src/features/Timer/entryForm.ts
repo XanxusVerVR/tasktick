@@ -1,4 +1,4 @@
-import type { EditorDraft, WorkEntry } from "../../types";
+import type { EditorDraft, Segment, WorkEntry } from "../../types";
 import { fromInputDateTime } from "../../lib/time";
 import { cleanLabel } from "../../lib/text";
 
@@ -53,5 +53,39 @@ export function buildEntryFromForm(
       deleted: false,
       pending: true,
     },
+  };
+}
+
+export type EntriesFormResult = { ok: true; entries: WorkEntry[] } | { ok: false; error: string };
+
+/**
+ * For a paused-and-resumed timer: one new entry per active stretch, each with
+ * the form's details and its own real start and end. The form's time inputs
+ * are not used.
+ */
+export function buildSegmentEntries(
+  segments: Segment[],
+  form: Omit<EntryForm, "startInput" | "endInput">,
+  now: number = Date.now(),
+  newId: () => string = () => crypto.randomUUID()
+): EntriesFormResult {
+  const category = cleanLabel(form.category);
+  if (!category) return { ok: false, error: "Category is required." };
+  const title = cleanLabel(form.title);
+  const note = form.note.trim() || undefined;
+  return {
+    ok: true,
+    entries: segments.map((segment) => ({
+      id: newId(),
+      title,
+      category,
+      tags: form.tags,
+      note,
+      start: segment.start,
+      end: segment.end,
+      updatedAt: now,
+      deleted: false,
+      pending: true,
+    })),
   };
 }

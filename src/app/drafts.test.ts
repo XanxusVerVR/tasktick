@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoStopDraft, newEntryDraft, pastEntryDraft } from "./drafts";
+import { autoStopDraft, capSegments, newEntryDraft, pastEntryDraft, stopDraft } from "./drafts";
 import { AUTO_STOP_MS } from "../lib/time";
 
 const HOUR = 60 * 60 * 1000;
@@ -13,7 +13,7 @@ describe("newEntryDraft", () => {
   });
 
   it("marks auto-stopped drafts", () => {
-    expect(newEntryDraft(100, 200, true).autoStopped).toBe(true);
+    expect(newEntryDraft(100, 200, "limit").autoStopped).toBe("limit");
   });
 });
 
@@ -24,8 +24,51 @@ describe("pastEntryDraft", () => {
   });
 });
 
+describe("capSegments", () => {
+  it("keeps whole stretches under the limit and cuts the one that crosses it", () => {
+    const segments = [
+      { start: 0, end: 2 * HOUR },
+      { start: 3 * HOUR, end: 6 * HOUR },
+      { start: 7 * HOUR, end: 9 * HOUR },
+    ];
+    expect(capSegments(segments, 4 * HOUR)).toEqual([
+      { start: 0, end: 2 * HOUR },
+      { start: 3 * HOUR, end: 5 * HOUR },
+    ]);
+    expect(capSegments(segments, 5 * HOUR)).toEqual(segments.slice(0, 2));
+  });
+});
+
+describe("stopDraft", () => {
+  const T = 1_000_000;
+
+  it("is a plain range for a timer that was never paused", () => {
+    const draft = stopDraft({ startedAt: T, segments: [], resumedAt: T }, T + HOUR);
+    expect(draft.segments).toBeUndefined();
+    expect(draft.entry).toMatchObject({ start: T, end: T + HOUR });
+  });
+
+  it("keeps real times, one stretch per entry, when paused and resumed", () => {
+    const draft = stopDraft(
+      { startedAt: T, segments: [{ start: T, end: T + HOUR }], resumedAt: T + 5 * HOUR },
+      T + 6 * HOUR
+    );
+    expect(draft.segments).toEqual([
+      { start: T, end: T + HOUR },
+      { start: T + 5 * HOUR, end: T + 6 * HOUR },
+    ]);
+    expect(draft.entry).toMatchObject({ start: T, end: T + 6 * HOUR });
+  });
+
+  it("ends at the pause when stopped while paused", () => {
+    const draft = stopDraft({ startedAt: T, segments: [{ start: T, end: T + HOUR }], resumedAt: null }, T + 9 * HOUR);
+    expect(draft.segments).toBeUndefined();
+    expect(draft.entry).toMatchObject({ start: T, end: T + HOUR });
+  });
+});
+
 describe("autoStopDraft", () => {
-  const running = { startedAt: 1_000_000, elapsedMs: 0, resumedAt: 1_000_000 };
+  const running = { startedAt: 1_000_000, segments: [], resumedAt: 1_000_000 };
 
   it("is null with no timer or before the limit", () => {
     expect(autoStopDraft(null, Date.now())).toBeNull();
@@ -35,7 +78,7 @@ describe("autoStopDraft", () => {
   it("caps the entry at exactly the limit once reached", () => {
     for (const now of [running.startedAt + AUTO_STOP_MS, running.startedAt + 3 * AUTO_STOP_MS]) {
       const draft = autoStopDraft(running, now);
-      expect(draft?.autoStopped).toBe(true);
+      expect(draft?.autoStopped).toBe("limit");
       expect(draft?.entry).toMatchObject({
         start: running.startedAt,
         end: running.startedAt + AUTO_STOP_MS,
@@ -43,17 +86,23 @@ describe("autoStopDraft", () => {
     }
   });
 
-  it("counts only active time when the timer was paused", () => {
-    const paused = {
-      startedAt: 1_000_000,
-      elapsedMs: AUTO_STOP_MS / 2,
-      resumedAt: null,
-    };
-    expect(autoStopDraft(paused, paused.startedAt + 20 * HOUR)).toBeNull();
-    expect(
-      autoStopDraft({ ...paused, elapsedMs: AUTO_STOP_MS }, paused.startedAt + 20 * HOUR)
-    ).toMatchObject({
-      entry: { start: paused.startedAt, end: paused.startedAt + AUTO_STOP_MS },
+  it("counts only active time and caps across stretches", () => {
+    const T = running.startedAt;
+    const resumed = { startedAt: T, segments: [{ start: T, end: T + 6 * HOUR }], resumedAt: T + 10 * HOUR };
+    expect(autoStopDraft(resumed, T + 11 * HOUR)).toBeNull();
+    expect(autoStopDraft(resumed, T + 13 * HOUR)?.segments).toEqual([
+      { start: T, end: T + 6 * HOUR },
+      { start: T + 10 * HOUR, end: T + 12 * HOUR },
+    ]);
+  });
+
+  it("stops a timer left paused for the limit, keeping the time before the pause", () => {
+    const T = running.startedAt;
+    const paused = { startedAt: T, segments: [{ start: T, end: T + HOUR }], resumedAt: null };
+    expect(autoStopDraft(paused, T + HOUR + AUTO_STOP_MS - 1)).toBeNull();
+    expect(autoStopDraft(paused, T + HOUR + AUTO_STOP_MS)).toMatchObject({
+      autoStopped: "paused",
+      entry: { start: T, end: T + HOUR },
     });
   });
 });

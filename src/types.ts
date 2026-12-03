@@ -25,14 +25,18 @@ export type Settings = {
   pending?: boolean;
 };
 
+/** A stretch of active (unpaused) time, in real wall-clock time. */
+export type Segment = { start: number; end: number };
+
 /**
- * The running timer. `startedAt` is the original start; `elapsedMs` is the
- * active time banked before the current segment, and `resumedAt` is when the
- * current segment began (null while paused).
+ * The running timer. `startedAt` is the original start; `segments` are the
+ * finished active stretches, oldest first, and `resumedAt` is when the
+ * current one began (null while paused). Paused gaps are never recorded as
+ * work: stopping saves one entry per active stretch.
  */
 export type Running = {
   startedAt: number;
-  elapsedMs: number;
+  segments: Segment[];
   resumedAt: number | null;
 };
 
@@ -40,7 +44,13 @@ export type Running = {
 export type EditorDraft = {
   mode: "new" | "edit";
   entry: WorkEntry;
-  autoStopped?: boolean;
+  /** "limit": 8 hours of active time; "paused": paused for 8 hours. */
+  autoStopped?: "limit" | "paused";
+  /**
+   * A paused-and-resumed timer: save one entry per stretch, sharing the
+   * form's details. `entry.start`/`end` span the first to the last.
+   */
+  segments?: Segment[];
 };
 
 export type SyncState = {

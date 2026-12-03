@@ -224,6 +224,12 @@ h3 {
   width: 100%;
 }
 
+.segment-list {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
 .hint {
   margin-top: 8px;
   font-size: 12px;

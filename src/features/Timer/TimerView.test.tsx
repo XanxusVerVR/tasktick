@@ -9,11 +9,7 @@ const bigButton = () => document.querySelector(".timer-big") as HTMLButtonElemen
 const pauseButton = () => document.querySelector(".timer-pause") as HTMLButtonElement | null;
 const hint = () => [...document.querySelectorAll(".hint")].map((el) => el.textContent);
 
-const active = (elapsedMs = 0, resumedAt: number | null = T0) => ({
-  startedAt: T0 - elapsedMs,
-  elapsedMs: 0,
-  resumedAt,
-});
+const active = () => ({ startedAt: T0, segments: [], resumedAt: T0 });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,7 +35,7 @@ describe("TimerView", () => {
     const onStop = vi.fn();
     render(
       <TimerView
-        running={{ startedAt: T0 - 65_000, elapsedMs: 0, resumedAt: T0 - 65_000 }}
+        running={{ startedAt: T0 - 65_000, segments: [], resumedAt: T0 - 65_000 }}
         onStart={vi.fn()}
         onStop={onStop}
         onPause={vi.fn()}
@@ -74,7 +70,7 @@ describe("TimerView", () => {
 
     render(
       <TimerView
-        running={{ startedAt: T0 - 90_000, elapsedMs: 90_000, resumedAt: null }}
+        running={{ startedAt: T0 - 90_000, segments: [{ start: T0 - 90_000, end: T0 }], resumedAt: null }}
         onStart={vi.fn()}
         onStop={vi.fn()}
         onPause={onPause}
@@ -91,7 +87,7 @@ describe("TimerView", () => {
   it("freezes the clock while paused and does not schedule ticks", () => {
     render(
       <TimerView
-        running={{ startedAt: T0 - 90_000, elapsedMs: 90_000, resumedAt: null }}
+        running={{ startedAt: T0 - 90_000, segments: [{ start: T0 - 90_000, end: T0 }], resumedAt: null }}
         onStart={vi.fn()}
         onStop={vi.fn()}
         onPause={vi.fn()}
@@ -101,13 +97,13 @@ describe("TimerView", () => {
     expect(vi.getTimerCount()).toBe(0);
     act(() => vi.advanceTimersByTime(10_000));
     expect(bigButton().textContent).toBe("0:01:30Stop");
-    expect(hint()).toEqual(["Paused. Elapsed time is frozen until you resume."]);
+    expect(hint()).toEqual(["Paused. Elapsed time is frozen until you resume; auto-stops after 8 hours paused."]);
   });
 
   it("warns once the timer has run past half the auto-stop limit", () => {
     render(
       <TimerView
-        running={{ startedAt: T0 - 4 * HOUR, elapsedMs: 0, resumedAt: T0 - 4 * HOUR }}
+        running={{ startedAt: T0 - 4 * HOUR, segments: [], resumedAt: T0 - 4 * HOUR }}
         onStart={vi.fn()}
         onStop={vi.fn()}
         onPause={vi.fn()}
@@ -124,7 +120,7 @@ describe("TimerView", () => {
     const onPause = vi.fn();
     render(
       <TimerView
-        running={{ startedAt: T0 - 90_000, elapsedMs: 0, resumedAt: T0 - 90_000 }}
+        running={{ startedAt: T0 - 90_000, segments: [], resumedAt: T0 - 90_000 }}
         readOnly
         onStart={onStart}
         onStop={vi.fn()}

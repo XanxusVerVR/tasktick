@@ -249,6 +249,11 @@ try {
   await page.locator(".sheet .inline-add button").click();
   check("tag input clears after adding", await tagInput.inputValue(), "");
   check("new tag cleaned; case-insensitive duplicate ignored", await page.locator(".sheet .chip.on", { hasText: /^urgent fix/ }).count(), 1);
+  const editCategory = page.locator('.sheet select[aria-label="Category"]');
+  check("an entry without a category is not given one", await editCategory.inputValue(), "");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  check("saving still needs a category", await text(".sheet .error"), "Category is required.");
+  await editCategory.selectOption("Client A");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle(800);
   check("save uploads the edited entry", lastPush("entries")?.map((row) => [row.title, row.tags]), [["Code review", ["urgent fix"]]]);
@@ -262,7 +267,7 @@ try {
   await page.locator(".timer-pause").click();
   check("pause freezes the timer", await text(".timer-big small"), "Stop");
   check("pause label", await text(".timer-pause"), "Resume");
-  check("paused hint", await text(".timer-card .hint"), "Paused. Elapsed time is frozen until you resume.");
+  check("paused hint", await text(".timer-card .hint"), "Paused. Elapsed time is frozen until you resume; auto-stops after 8 hours paused.");
   await settle(1100);
   check("elapsed does not tick while paused", await text(".timer-big strong"), runningElapsed);
   await page.locator(".timer-pause").click();

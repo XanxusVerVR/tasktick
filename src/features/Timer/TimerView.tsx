@@ -77,7 +77,7 @@ export function TimerView({
       {running && (
         <div className="hint">
           {paused
-            ? "Paused. Elapsed time is frozen until you resume."
+            ? `Paused. Elapsed time is frozen until you resume; auto-stops after ${AUTO_STOP_HOURS} hours paused.`
             : isLong
               ? `Still tracking? It auto-stops at ${AUTO_STOP_HOURS} hours.`
               : `Auto-stops after ${AUTO_STOP_HOURS} hours.`}

@@ -22,6 +22,7 @@ function setup(
   settings: Settings = { ...DEFAULT_SETTINGS, categoryName: "Client", categoryOptions: ["Client A", "Internal"] }
 ) {
   const onSave = vi.fn();
+  const onSaveMany = vi.fn();
   const onDelete = vi.fn();
   const onClose = vi.fn();
   render(
@@ -30,6 +31,7 @@ function setup(
       entries={history}
       settings={settings}
       onSave={onSave}
+      onSaveMany={onSaveMany}
       onDelete={onDelete}
       onClose={onClose}
     />
@@ -37,7 +39,7 @@ function setup(
   const field = (placeholder: string) => screen.getByPlaceholderText(placeholder) as HTMLInputElement;
   const category = () => screen.getByLabelText("Category") as HTMLSelectElement;
   const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  return { onSave, onDelete, onClose, field, category, save };
+  return { onSave, onSaveMany, onDelete, onClose, field, category, save };
 }
 
 const chip = (name: string) => screen.getByRole("button", { name });
@@ -71,8 +73,52 @@ describe("EntryEditor: new entry", () => {
       "Select category",
       "Client A",
       "Internal",
+      "New category…",
     ]);
     expect(category().value).toBe("Client A");
+  });
+
+  it("adds a new category from the dropdown", () => {
+    const { field, category, save, onSave } = setup();
+    fireEvent.change(category(), { target: { value: "\u0000new" } });
+    // Nothing is selected until the new name is added.
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(error()).toBe("Category is required.");
+
+    fireEvent.change(field("New category"), { target: { value: "  Client   B " } });
+    fireEvent.keyDown(field("New category"), { key: "Enter" });
+    expect(category().value).toBe("Client B");
+    expect(screen.queryByPlaceholderText("New category")).toBeNull();
+    save();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ category: "Client B" });
+  });
+
+  it("reuses an existing spelling when the new category is already listed", () => {
+    const { field, category } = setup();
+    fireEvent.change(category(), { target: { value: "\u0000new" } });
+    fireEvent.change(field("New category"), { target: { value: "internal" } });
+    fireEvent.keyDown(field("New category"), { key: "Enter" });
+    expect(category().value).toBe("Internal");
+  });
+
+  it("with no categories yet, preselects nothing and offers only a new one", () => {
+    render(
+      <EntryEditor
+        draft={newEntryDraft(start, end)}
+        entries={[]}
+        settings={DEFAULT_SETTINGS}
+        onSave={vi.fn()}
+        onSaveMany={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const select = screen.getByLabelText("Category") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "Select category",
+      "New category…",
+    ]);
   });
 
   it("saves a complete entry", () => {
@@ -166,9 +212,36 @@ describe("EntryEditor: new entry", () => {
   });
 
   it("explains an auto-stopped timer", () => {
-    setup(newEntryDraft(start, end, true));
+    setup(newEntryDraft(start, end, "limit"));
     expect(document.querySelector(".hint")?.textContent).toBe(
       "Timer auto-stopped after 8 hours. Adjust the end time if it actually ended earlier."
+    );
+  });
+
+  it("saves a paused-and-resumed timer as one entry per stretch", () => {
+    const later = { start: start + 3 * 3600e3, end: start + 4 * 3600e3 };
+    const draft = { ...newEntryDraft(start, later.end), segments: [{ start, end }, later] };
+    const { field, save, onSave, onSaveMany } = setup(draft);
+    expect(document.querySelectorAll('input[type="datetime-local"]')).toHaveLength(0);
+    expect([...document.querySelectorAll(".segment-list li")].map((li) => li.textContent)).toHaveLength(2);
+    expect(duration()).toBe("Duration: 2h 30m");
+
+    fireEvent.change(field("Work name"), { target: { value: "Docs" } });
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    const saved = onSaveMany.mock.calls[0][0];
+    expect(saved).toHaveLength(2);
+    expect(saved.map((e: { start: number; end: number }) => [e.start, e.end])).toEqual([
+      [start, end],
+      [later.start, later.end],
+    ]);
+    expect(saved[0]).toMatchObject({ title: "Docs", category: "Client A", pending: true });
+  });
+
+  it("explains a timer auto-stopped while paused", () => {
+    setup(newEntryDraft(start, end, "paused"));
+    expect(document.querySelector(".hint")?.textContent).toBe(
+      "Timer auto-stopped after being paused for 8 hours. Only the time before the pause is kept."
     );
   });
 
@@ -207,6 +280,15 @@ describe("EntryEditor: editing", () => {
     const { category } = setup({ mode: "edit", entry: other });
     expect(category().value).toBe("Legacy");
     expect([...category().options].map((option) => option.textContent)).toContain("Legacy");
+  });
+
+  it("leaves an entry without a category unset instead of guessing one", () => {
+    const uncategorized = { ...existing, category: undefined };
+    const { category, save, onSave } = setup({ mode: "edit", entry: uncategorized });
+    expect(category().value).toBe("");
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(error()).toBe("Category is required.");
   });
 
   it("deletes only after confirmation", () => {

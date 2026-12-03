@@ -143,6 +143,13 @@ describe("parseJSONBackup", () => {
     expect(entry).toMatchObject({ title: "Docs", category: undefined, note: "hi", tags: ["ok"] });
   });
 
+  it("round-trips an entry with a category but no work name", () => {
+    const categoryOnly = makeEntry({ id: "c1", title: "", category: "Client A", start: full.start, end: full.end });
+    expect(parseJSONBackup(toJSON([categoryOnly]))).toMatchObject([
+      { id: "c1", title: "", category: "Client A" },
+    ]);
+  });
+
   it("generates an id when missing or blank", () => {
     const [a, b] = parseJSONBackup(
       JSON.stringify([
@@ -162,6 +169,7 @@ describe("parseJSONBackup", () => {
           null,
           "string",
           { id: "no-title", start: full.start, end: full.end },
+          { id: "blank-both", title: " ", category: " ", start: full.start, end: full.end },
           { id: "bad-date", title: "X", start: "yesterday", end: full.end },
           { id: "reversed", title: "X", start: full.end, end: full.start },
           { id: "zero", title: "X", start: full.start, end: full.start },

@@ -215,6 +215,27 @@ describe("saveEntry / deleteEntry", () => {
   });
 });
 
+describe("saveEntries", () => {
+  it("commits every stretch and starts one sync", async () => {
+    const { store, controller, remote } = setup();
+    await controller.saveEntries([
+      makeEntry({ id: "s1", pending: true }),
+      makeEntry({ id: "s2", pending: true }),
+    ]);
+    expect(remote.pushEntry).not.toHaveBeenCalled();
+    expect(remote.syncAll).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(entriesOf(store).map((e) => e.id).sort()).toEqual(["s1", "s2"]);
+  });
+
+  it("uploads a single entry like saveEntry", async () => {
+    const { controller, remote } = setup();
+    await controller.saveEntries([makeEntry({ id: "one", pending: true })]);
+    expect(remote.pushEntry).toHaveBeenCalledTimes(1);
+    expect(remote.syncAll).not.toHaveBeenCalled();
+  });
+});
+
 describe("importEntries", () => {
   it("merges by id and starts a full sync", async () => {
     const { store, controller, remote } = setup();

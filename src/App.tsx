@@ -133,6 +133,11 @@ export default function App() {
     void controller.saveEntry(entry);
   };
 
+  const saveEntries = (saved: WorkEntry[]) => {
+    setEditor(null);
+    void controller.saveEntries(saved);
+  };
+
   const deleteEntry = (entry: WorkEntry) => {
     setEditor(null);
     void controller.deleteEntry(entry);
@@ -269,6 +274,7 @@ export default function App() {
           entries={entries}
           settings={settings}
           onSave={saveEntry}
+          onSaveMany={saveEntries}
           onDelete={deleteEntry}
           onClose={() => setEditor(null)}
         />

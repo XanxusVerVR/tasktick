@@ -105,14 +105,10 @@ export function buildCategoryHistory(entries: WorkEntry[]): CategorySuggestion[]
 
 /**
  * The category dropdown's options: configured options plus categories from
- * history, with the most recently used at the top. Falls back to the
- * configured category name when there are none at all.
+ * history, with the most recently used at the top. Empty when there are
+ * none; the dropdown then offers only "New category".
  */
-export function buildCategoryOptions(
-  entries: WorkEntry[],
-  configured: string[],
-  fallback?: string
-): string[] {
+export function buildCategoryOptions(entries: WorkEntry[], configured: string[]): string[] {
   const map = new Map<string, CategorySuggestion>();
   for (const raw of configured) {
     const category = raw.trim();
@@ -120,21 +116,7 @@ export function buildCategoryOptions(
     map.set(normKey(category), { category, count: 0, lastUsedAt: 0 });
   }
   for (const item of buildCategoryHistory(entries)) {
-    map.set(normKey(item.category), {
-      category: item.category,
-      count: item.count,
-      lastUsedAt: item.lastUsedAt,
-    });
-  }
-  if (map.size === 0) {
-    const fallbackCategory = (fallback ?? "").trim();
-    if (fallbackCategory) {
-      map.set(normKey(fallbackCategory), {
-        category: fallbackCategory,
-        count: 0,
-        lastUsedAt: 0,
-      });
-    }
+    map.set(normKey(item.category), item);
   }
   return [...map.values()]
     .sort(
@@ -145,7 +127,6 @@ export function buildCategoryOptions(
     )
     .map((item) => item.category);
 }
-
 
 export function buildTagPool(entries: WorkEntry[]): TagSuggestion[] {
   const map = new Map<string, TagSuggestion>();

@@ -118,6 +118,14 @@ export function createSyncController(
       return commitAndPush(upsertEntries(store.getState().entries, [entry]), entry);
     },
 
+    /** Save several new entries at once (a paused timer's stretches). */
+    async saveEntries(entries: WorkEntry[]) {
+      if (entries.length === 1) return commitAndPush(upsertEntries(store.getState().entries, entries), entries[0]);
+      await store.commitEntries(upsertEntries(store.getState().entries, entries));
+      await store.refreshPending();
+      void runSync();
+    },
+
     deleteEntry(entry: WorkEntry) {
       const deleted: WorkEntry = { ...entry, deleted: true, updatedAt: Date.now(), pending: true };
       const next = store.getState().entries.map((e) => (e.id === entry.id ? deleted : e));

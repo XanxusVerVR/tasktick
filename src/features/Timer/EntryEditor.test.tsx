@@ -67,6 +67,15 @@ describe("EntryEditor: new entry", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
+  it.each([
+    ["empty", ""],
+    ["blank", "   "],
+    ["missing", null as unknown as string],
+  ])("names the category field 'Category' when the custom name is %s", (_, categoryName) => {
+    setup(newEntryDraft(start, end), { ...DEFAULT_SETTINGS, categoryName, categoryOptions: ["Client A"] });
+    expect(screen.getByText("Category (required)")).toBeTruthy();
+  });
+
   it("puts the most recently used category first and preselects it", () => {
     const { category } = setup();
     expect([...category().options].map((option) => option.textContent)).toEqual([

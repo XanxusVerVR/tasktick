@@ -113,7 +113,7 @@ export function EntryEditor({
       )}
 
       <div className="field">
-        <label>{settings.categoryName} (required)</label>
+        <label>{settings.categoryName?.trim() || "Category"} (required)</label>
         <CategorySelect
           value={category}
           options={categoryOptions}

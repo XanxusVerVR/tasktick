@@ -10,7 +10,7 @@ import {
 import { Doughnut } from "react-chartjs-2";
 import { entryCountLabel, type SummaryRow } from "../../lib/summary";
 import { fmtDuration } from "../../lib/time";
-import { colorForLabel } from "./chartColors";
+import { colorsForLabels } from "./chartColors";
 
 ChartJS.register(ArcElement, DoughnutController, Tooltip, Legend);
 
@@ -22,7 +22,7 @@ type Props = {
 
 export function PieChart({ rows, theme, onSelect }: Props) {
   const chartRef = useRef<ChartJS<"doughnut">>(null);
-  const colors = rows.map((row) => colorForLabel(row.label));
+  const colors = colorsForLabels(rows.map((row) => row.label));
 
   const data = {
     labels: rows.map((row) => row.label),

@@ -1,3 +1,5 @@
+import type { Running } from "../types";
+
 /** All date math and formatting is fixed to GMT+8 (Asia/Taipei has no DST). */
 export const GMT8_OFFSET_MS = 8 * 60 * 60 * 1000;
 export const HOUR_MS = 60 * 60 * 1000;
@@ -135,6 +137,16 @@ export function fmtDuration(ms: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${h}h ${pad(m)}m`;
+}
+
+/** Active (unpaused) time on a running timer at `now`, in milliseconds. */
+export function runningElapsed(
+  running: Pick<Running, "elapsedMs" | "resumedAt">,
+  now: number
+): number {
+  const current =
+    running.resumedAt === null ? 0 : Math.max(0, now - running.resumedAt);
+  return Math.max(0, running.elapsedMs) + current;
 }
 
 /** Running-timer clock: "1:05:09" (hours not padded, never negative). */

@@ -47,6 +47,28 @@ describe("IndexedDB-backed state", () => {
     expect(await loadSyncState()).toEqual({ pending: 2, lastSyncedAt: 5 });
   });
 
+  it("migrates old settings to the category-first default", async () => {
+    idb.set("tasktick:settings", {
+      categoryName: "Project",
+      categoryOptions: [],
+      theme: "dark",
+      mergeByCategory: false,
+      includeNotes: false,
+      includeTags: false,
+    });
+    const settings = await loadSettings();
+    expect(settings).toMatchObject({ mergeByCategory: true, settingsVersion: 2 });
+  });
+
+  it("keeps a category-first setting chosen on the new version", async () => {
+    idb.set("tasktick:settings", {
+      ...DEFAULT_SETTINGS,
+      mergeByCategory: false,
+      settingsVersion: 2,
+    });
+    expect((await loadSettings()).mergeByCategory).toBe(false);
+  });
+
   it("returns empty defaults when nothing is stored", async () => {
     expect(await loadEntries()).toEqual([]);
     expect(await loadSettings()).toEqual(DEFAULT_SETTINGS);
@@ -66,11 +88,21 @@ describe("IndexedDB-backed state", () => {
 
 describe("running timer", () => {
   it("round-trips and clears", () => {
-    persistRunning({ startedAt: 123 });
-    expect(loadRunning()).toEqual({ startedAt: 123 });
+    persistRunning({ startedAt: 123, elapsedMs: 45, resumedAt: 120 });
+    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 45, resumedAt: 120 });
     persistRunning(null);
     expect(loadRunning()).toBeNull();
     expect(localStorage.getItem("tasktick-running")).toBeNull();
+  });
+
+  it("normalizes the old shape and paused timers", () => {
+    localStorage.setItem("tasktick-running", JSON.stringify({ startedAt: 123 }));
+    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 0, resumedAt: 123 });
+    localStorage.setItem(
+      "tasktick-running",
+      JSON.stringify({ startedAt: 123, elapsedMs: 10, resumedAt: null })
+    );
+    expect(loadRunning()).toEqual({ startedAt: 123, elapsedMs: 10, resumedAt: null });
   });
 
   it("ignores corrupt or wrongly shaped values", () => {
@@ -105,7 +137,7 @@ describe("when localStorage is unavailable", () => {
 
     expect(loadRunning()).toBeNull();
     expect(loadReadOnly()).toBe(false);
-    expect(() => persistRunning({ startedAt: 1 })).not.toThrow();
+    expect(() => persistRunning({ startedAt: 1, elapsedMs: 0, resumedAt: 1 })).not.toThrow();
     expect(() => persistRunning(null)).not.toThrow();
     expect(() => persistReadOnly(true)).not.toThrow();
     expect(() => applyTheme("light")).not.toThrow();

@@ -19,11 +19,22 @@ export type Settings = {
   mergeByCategory: boolean;
   includeNotes: boolean;
   includeTags: boolean;
+  /** Settings format version; 2 made category the default presentation. */
+  settingsVersion?: number;
   updatedAt?: number;
   pending?: boolean;
 };
 
-export type Running = { startedAt: number };
+/**
+ * The running timer. `startedAt` is the original start; `elapsedMs` is the
+ * active time banked before the current segment, and `resumedAt` is when the
+ * current segment began (null while paused).
+ */
+export type Running = {
+  startedAt: number;
+  elapsedMs: number;
+  resumedAt: number | null;
+};
 
 /** What the entry editor sheet is opened with. */
 export type EditorDraft = {
@@ -51,7 +62,8 @@ export const DEFAULT_SETTINGS: Settings = {
   categoryName: "Project",
   categoryOptions: [],
   theme: "dark",
-  mergeByCategory: false,
+  mergeByCategory: true,
   includeNotes: false,
   includeTags: false,
+  settingsVersion: 2,
 };

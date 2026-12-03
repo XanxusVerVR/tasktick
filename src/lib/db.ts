@@ -20,8 +20,18 @@ export async function persistEntries(entries: WorkEntry[]): Promise<void> {
 }
 
 export async function loadSettings(): Promise<Settings> {
-  const stored = await get<Partial<Settings>>(SETTINGS_KEY);
-  return { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
+  const stored = (await get<Partial<Settings>>(SETTINGS_KEY)) ?? {};
+  // Old settings always had mergeByCategory false; v2 defaults to category.
+  const version = stored.settingsVersion ?? 1;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    mergeByCategory:
+      version < 2
+        ? true
+        : stored.mergeByCategory ?? DEFAULT_SETTINGS.mergeByCategory,
+    settingsVersion: 2,
+  };
 }
 
 export async function persistSettings(settings: Settings): Promise<void> {
@@ -62,8 +72,21 @@ export function loadRunning(): Running | null {
   const raw = local.get(RUNNING_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Running;
-    return typeof parsed.startedAt === "number" ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<Running> & { paused?: boolean };
+    if (typeof parsed.startedAt !== "number") return null;
+    // Timers stored by the previous version have no pause fields: treat them
+    // as one uninterrupted segment starting at `startedAt`.
+    const elapsedMs =
+      typeof parsed.elapsedMs === "number" && Number.isFinite(parsed.elapsedMs)
+        ? parsed.elapsedMs
+        : 0;
+    const resumedAt =
+      parsed.resumedAt === null || parsed.paused === true
+        ? null
+        : typeof parsed.resumedAt === "number"
+          ? parsed.resumedAt
+          : parsed.startedAt;
+    return { startedAt: parsed.startedAt, elapsedMs, resumedAt };
   } catch {
     return null;
   }

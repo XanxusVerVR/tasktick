@@ -1,6 +1,6 @@
 import type { SummaryRow } from "../../lib/summary";
 import { fmtDuration } from "../../lib/time";
-import { colorForLabel } from "./chartColors";
+import { colorsForLabels } from "./chartColors";
 
 type Props = {
   rows: SummaryRow[];
@@ -9,10 +9,11 @@ type Props = {
 
 export function ItemRankingBar({ rows, onSelect }: Props) {
   const max = rows.reduce((m, row) => Math.max(m, row.ms), 1);
+  const colors = colorsForLabels(rows.map((row) => row.label));
 
   return (
     <div className="rank">
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <button
           key={row.key}
           type="button"
@@ -26,7 +27,7 @@ export function ItemRankingBar({ rows, onSelect }: Props) {
               className="rank-fill"
               style={{
                 width: `${Math.max(2, (row.ms / max) * 100)}%`,
-                background: colorForLabel(row.label),
+                background: colors[index],
               }}
             />
           </span>

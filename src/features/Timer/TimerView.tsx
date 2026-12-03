@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Running } from "../../types";
-import { AUTO_STOP_HOURS, AUTO_STOP_MS, fmtDateTime, fmtElapsed } from "../../lib/time";
+import {
+  AUTO_STOP_HOURS,
+  AUTO_STOP_MS,
+  fmtDateTime,
+  fmtElapsed,
+  runningElapsed,
+} from "../../lib/time";
 
 /** Past this, the hint warns that auto-stop is getting close. */
 const LONG_RUN_MS = AUTO_STOP_MS / 2;
@@ -10,24 +16,34 @@ type Props = {
   readOnly?: boolean;
   onStart: () => void;
   onStop: (endMs: number) => void;
+  onPause: () => void;
+  onResume: () => void;
 };
 
-export function TimerView({ running, readOnly = false, onStart, onStop }: Props) {
+export function TimerView({
+  running,
+  readOnly = false,
+  onStart,
+  onStop,
+  onPause,
+  onResume,
+}: Props) {
   const [now, setNow] = useState(() => Date.now());
+  const paused = running !== null && running.resumedAt === null;
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || paused) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, paused]);
 
-  const elapsed = running ? now - running.startedAt : 0;
+  const elapsed = running ? runningElapsed(running, now) : 0;
   const isLong = running !== null && elapsed > LONG_RUN_MS;
 
   return (
     <div className="card timer-card">
       <div className="timer-head">
-        <span className="muted">{running ? "Elapsed" : "One tap to track"}</span>
+        <span className="muted">{running ? (paused ? "Paused" : "Elapsed") : "One tap to track"}</span>
         {running && <span className="muted">{fmtDateTime(running.startedAt)}</span>}
       </div>
 
@@ -42,6 +58,17 @@ export function TimerView({ running, readOnly = false, onStart, onStop }: Props)
       </button>
 
       {running && (
+        <button
+          type="button"
+          className="btn ghost timer-pause"
+          onClick={paused ? onResume : onPause}
+          disabled={readOnly}
+        >
+          {paused ? "Resume" : "Pause"}
+        </button>
+      )}
+
+      {running && (
         <div className="elapsed-sub">
           Started at {fmtDateTime(running.startedAt)}
         </div>
@@ -49,9 +76,11 @@ export function TimerView({ running, readOnly = false, onStart, onStop }: Props)
 
       {running && (
         <div className="hint">
-          {isLong
-            ? `Still tracking? It auto-stops at ${AUTO_STOP_HOURS} hours.`
-            : `Auto-stops after ${AUTO_STOP_HOURS} hours.`}
+          {paused
+            ? "Paused. Elapsed time is frozen until you resume."
+            : isLong
+              ? `Still tracking? It auto-stops at ${AUTO_STOP_HOURS} hours.`
+              : `Auto-stops after ${AUTO_STOP_HOURS} hours.`}
         </div>
       )}
 

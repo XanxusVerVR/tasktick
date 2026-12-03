@@ -302,9 +302,10 @@ describe("syncAll: settings", () => {
           categoryName: "Project",
           categoryOptions: [],
           theme: "light",
-          mergeByCategory: false,
+          mergeByCategory: true,
           includeNotes: false,
           includeTags: false,
+          settingsVersion: 2,
         },
       },
     ]);

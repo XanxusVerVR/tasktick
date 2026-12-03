@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EditorDraft, Running } from "../types";
 import { loadRunning, persistRunning } from "../lib/db";
+import { runningElapsed } from "../lib/time";
 import { autoStopDraft, newEntryDraft } from "./drafts";
 
 const AUTO_STOP_CHECK_MS = 30_000;
 
 /**
- * The one-tap timer. Stopping it (by hand or by the 8-hour auto-stop)
- * hands a draft entry to `openEditor`, which must be a stable function.
+ * The one-tap timer. Pausing freezes the active time; resuming starts a new
+ * segment. Stopping it (by hand or by the 8-hour auto-stop) hands a draft
+ * entry to `openEditor`, which must be a stable function. The draft's range
+ * covers only active (unpaused) time.
  */
 export function useTimer(openEditor: (draft: EditorDraft) => void) {
   const [running, setRunningState] = useState<Running | null>(null);
@@ -48,16 +51,39 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
     return () => window.clearInterval(id);
   }, [running, setRunning, openEditor]);
 
-  const start = useCallback(() => setRunning({ startedAt: Date.now() }), [setRunning]);
+  const start = useCallback(
+    () =>
+      setRunning({
+        startedAt: Date.now(),
+        elapsedMs: 0,
+        resumedAt: Date.now(),
+      }),
+    [setRunning]
+  );
+
+  const pause = useCallback(() => {
+    if (!running || running.resumedAt === null) return;
+    setRunning({
+      ...running,
+      elapsedMs: runningElapsed(running, Date.now()),
+      resumedAt: null,
+    });
+  }, [running, setRunning]);
+
+  const resume = useCallback(() => {
+    if (!running || running.resumedAt !== null) return;
+    setRunning({ ...running, resumedAt: Date.now() });
+  }, [running, setRunning]);
 
   const stop = useCallback(
     (endMs: number) => {
       if (!running) return;
+      const active = runningElapsed(running, endMs);
       setRunning(null);
-      openEditor(newEntryDraft(running.startedAt, endMs));
+      openEditor(newEntryDraft(running.startedAt, running.startedAt + active));
     },
     [running, setRunning, openEditor]
   );
 
-  return { running, restore, start, stop };
+  return { running, restore, start, pause, resume, stop };
 }

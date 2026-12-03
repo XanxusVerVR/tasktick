@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildTagPool, buildTitleHistory, filterSuggestions, type TitleSuggestion } from "./suggestions";
+import {
+  buildCategoryHistory,
+  buildCategoryOptions,
+  buildTagPool,
+  buildTitleHistory,
+  filterSuggestions,
+  type TitleSuggestion,
+} from "./suggestions";
 import { DAY_MS, fromGmt8 } from "./time";
 import { makeEntry } from "../test/fixtures";
 
@@ -97,6 +104,54 @@ describe("filterSuggestions", () => {
   it("drops non-matching titles and respects the limit", () => {
     expect(filterSuggestions(history, "REV", 1).map((s) => s.title)).toEqual(["Review notes"]);
     expect(filterSuggestions(history, "xyz")).toEqual([]);
+  });
+});
+
+describe("buildCategoryHistory", () => {
+  it("ranks categories by most recent use, then count, then name", () => {
+    const history = buildCategoryHistory([
+      makeEntry({ category: "Old", start: daysAgo(5) }),
+      makeEntry({ category: "Old", start: daysAgo(6) }),
+      makeEntry({ category: "Old", start: daysAgo(7) }),
+      makeEntry({ category: "Recent", start: daysAgo(1) }),
+      makeEntry({ category: "  ", start: daysAgo(2) }),
+      makeEntry({ category: "Deleted", start: daysAgo(0), deleted: true }),
+    ]);
+    expect(history.map((item) => [item.category, item.count])).toEqual([
+      ["Recent", 1],
+      ["Old", 3],
+    ]);
+  });
+
+  it("keeps the newest spelling of a category", () => {
+    const history = buildCategoryHistory([
+      makeEntry({ category: "Client a", start: daysAgo(1) }),
+      makeEntry({ category: "CLIENT A", start: daysAgo(4) }),
+    ]);
+    expect(history).toEqual([
+      { category: "Client a", count: 2, lastUsedAt: daysAgo(1) },
+    ]);
+  });
+});
+
+describe("buildCategoryOptions", () => {
+  it("puts recently used categories above configured ones", () => {
+    const entries = [
+      makeEntry({ category: "Client A", start: daysAgo(1) }),
+      makeEntry({ category: "Internal", start: daysAgo(2) }),
+      makeEntry({ category: "Old project", start: daysAgo(10) }),
+    ];
+    expect(buildCategoryOptions(entries, ["Archive", "Client A"])).toEqual([
+      "Client A",
+      "Internal",
+      "Old project",
+      "Archive",
+    ]);
+  });
+
+  it("falls back to the configured category name when there is nothing else", () => {
+    expect(buildCategoryOptions([], [], "Project")).toEqual(["Project"]);
+    expect(buildCategoryOptions([], ["Archive"])).toEqual(["Archive"]);
   });
 });
 

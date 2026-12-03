@@ -36,7 +36,7 @@ export function groupEntries(
     } else {
       const title = last.title.trim();
       const category = last.category?.trim();
-      label = category ? `${title} · ${category}` : title;
+      label = title && category ? `${title} · ${category}` : category || title || "Untitled";
     }
     rows.push({
       key,
@@ -64,7 +64,7 @@ export function groupByTitle(entries: WorkEntry[]): TitleGroup[] {
     .map((list) => {
       const latest = latestEntry(list);
       return {
-        title: latest.title.trim(),
+        title: latest.title.trim() || "Untitled",
         ms: totalMs(list),
         count: list.length,
         entries: list.sort(byStartAsc),
@@ -148,7 +148,8 @@ export function buildSummaryText(input: SummaryTextInput): string {
       lines.push("", "Notes:");
       for (const entry of notes) {
         const category = entry.category?.trim();
-        const head = category ? `${entry.title} · ${category}` : entry.title;
+        const title = entry.title.trim();
+        const head = title && category ? `${title} · ${category}` : category || title || "Untitled";
         lines.push(
           `${fmtDateTime(entry.start)}–${fmtTime(entry.end)} · ${head} · ${(entry.note ?? "").trim()}`
         );

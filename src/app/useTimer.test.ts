@@ -31,8 +31,8 @@ describe("useTimer", () => {
   it("start records the start time and persists it", () => {
     const { timer } = setup();
     act(() => timer().start());
-    expect(timer().running).toEqual({ startedAt: T0 });
-    expect(JSON.parse(stored()!)).toEqual({ startedAt: T0 });
+    expect(timer().running).toEqual({ startedAt: T0, elapsedMs: 0, resumedAt: T0 });
+    expect(JSON.parse(stored()!)).toEqual({ startedAt: T0, elapsedMs: 0, resumedAt: T0 });
   });
 
   it("stop clears the timer and opens a draft for the elapsed range", () => {
@@ -53,7 +53,55 @@ describe("useTimer", () => {
     expect(openEditor).not.toHaveBeenCalled();
   });
 
-  it("auto-stops at the limit, capping the entry", () => {
+  it("pause freezes the clock and resume continues it", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+    act(() => vi.advanceTimersByTime(10 * 60_000));
+    act(() => timer().pause());
+    expect(timer().running).toEqual({
+      startedAt: T0,
+      elapsedMs: 10 * 60_000,
+      resumedAt: null,
+    });
+    // Only the periodic auto-stop check remains; the clock tick is gone.
+    expect(vi.getTimerCount()).toBe(1);
+
+    act(() => vi.advanceTimersByTime(20 * 60_000));
+    expect(timer().running?.elapsedMs).toBe(10 * 60_000);
+    act(() => timer().resume());
+    act(() => vi.advanceTimersByTime(5 * 60_000));
+    act(() => timer().stop(T0 + 35 * 60_000));
+    expect(openEditor.mock.calls[0][0].entry).toMatchObject({
+      start: T0,
+      end: T0 + 15 * 60_000,
+    });
+  });
+
+  it("stops while paused with the banked active time only", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+    act(() => vi.advanceTimersByTime(30 * 60_000));
+    act(() => timer().pause());
+    act(() => vi.advanceTimersByTime(3 * 60 * 60_000));
+    act(() => timer().stop(T0 + 4 * 60 * 60_000));
+    expect(openEditor.mock.calls[0][0].entry).toMatchObject({
+      start: T0,
+      end: T0 + 30 * 60_000,
+    });
+  });
+
+  it("does nothing when pausing an idle or already paused timer", () => {
+    const { timer } = setup();
+    act(() => timer().pause());
+    expect(timer().running).toBeNull();
+    act(() => timer().start());
+    act(() => timer().pause());
+    const paused = timer().running;
+    act(() => timer().pause());
+    expect(timer().running).toBe(paused);
+  });
+
+  it("auto-stops at the active-time limit, capping the entry", () => {
     const { timer, openEditor } = setup();
     act(() => timer().start());
 
@@ -68,6 +116,19 @@ describe("useTimer", () => {
       autoStopped: true,
       entry: { start: T0, end: T0 + AUTO_STOP_MS },
     });
+  });
+
+  it("keeps the auto-stop countdown on hold while paused", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+    act(() => vi.advanceTimersByTime(4 * 60 * 60_000));
+    act(() => timer().pause());
+    act(() => vi.advanceTimersByTime(10 * 60 * 60_000));
+    expect(openEditor).not.toHaveBeenCalled();
+    act(() => timer().resume());
+    act(() => vi.advanceTimersByTime(4 * 60 * 60_000));
+    expect(openEditor).toHaveBeenCalledTimes(1);
+    expect(openEditor.mock.calls[0][0].entry.end).toBe(T0 + AUTO_STOP_MS);
   });
 
   it("auto-stops immediately, without scheduling checks, if already past the limit", () => {
@@ -87,11 +148,43 @@ describe("useTimer", () => {
   });
 
   it("restore resumes a timer left running recently", () => {
-    localStorage.setItem("tasktick-running", JSON.stringify({ startedAt: T0 - 60_000 }));
+    localStorage.setItem(
+      "tasktick-running",
+      JSON.stringify({ startedAt: T0 - 60_000, elapsedMs: 0, resumedAt: T0 - 60_000 })
+    );
     const { timer, openEditor } = setup();
     act(() => timer().restore());
-    expect(timer().running).toEqual({ startedAt: T0 - 60_000 });
+    expect(timer().running).toEqual({
+      startedAt: T0 - 60_000,
+      elapsedMs: 0,
+      resumedAt: T0 - 60_000,
+    });
     expect(openEditor).not.toHaveBeenCalled();
+  });
+
+  it("restore reads the old timer shape as one active segment", () => {
+    localStorage.setItem("tasktick-running", JSON.stringify({ startedAt: T0 - 60_000 }));
+    const { timer } = setup();
+    act(() => timer().restore());
+    expect(timer().running).toEqual({
+      startedAt: T0 - 60_000,
+      elapsedMs: 0,
+      resumedAt: T0 - 60_000,
+    });
+  });
+
+  it("restore keeps a paused timer paused", () => {
+    localStorage.setItem(
+      "tasktick-running",
+      JSON.stringify({ startedAt: T0 - 60_000, elapsedMs: 30_000, resumedAt: null })
+    );
+    const { timer } = setup();
+    act(() => timer().restore());
+    expect(timer().running).toEqual({
+      startedAt: T0 - 60_000,
+      elapsedMs: 30_000,
+      resumedAt: null,
+    });
   });
 
   it("restore turns a timer left past the limit into an auto-stopped draft", () => {

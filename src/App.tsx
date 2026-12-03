@@ -58,7 +58,7 @@ export default function App() {
   const [summaryDay, setSummaryDay] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorDraft | null>(null);
   const [readOnly, setReadOnly] = useState(false);
-  const { running, restore, start, stop } = useTimer(setEditor);
+  const { running, restore, start, pause, resume, stop } = useTimer(setEditor);
   const userId = session?.user.id ?? null;
 
   const applySession = useCallback(
@@ -196,6 +196,8 @@ export default function App() {
               running={running}
               readOnly={readOnly}
               onStart={start}
+              onPause={pause}
+              onResume={resume}
               onStop={stop}
             />
             <TodayView

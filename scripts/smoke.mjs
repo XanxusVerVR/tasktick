@@ -132,7 +132,7 @@ console.log("today total:", await page.locator(".total-card .big").innerText());
 await page.getByRole("button", { name: "+ Add past entry" }).click();
 await page.waitForSelector(".sheet");
 await page.locator(".combobox input").fill("Backfilled task");
-await page.locator(".sheet .field").nth(1).locator("input").fill("Client A");
+await page.locator('.sheet select[aria-label="Category"]').selectOption("Client A");
 const backfillTimes = page.locator(".sheet input[type=datetime-local]");
 await backfillTimes.nth(0).fill(`${todayKey}T09:00:00`);
 await backfillTimes.nth(1).fill(`${todayKey}T10:00:00`);

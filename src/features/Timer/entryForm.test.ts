@@ -9,7 +9,7 @@ const newId = () => "generated-id";
 
 const form = (partial: Partial<EntryForm> = {}): EntryForm => ({
   title: "Docs",
-  category: "",
+  category: "Proj",
   tags: [],
   note: "",
   startInput: "2026-12-03T09:00:00",
@@ -26,7 +26,7 @@ describe("buildEntryFromForm", () => {
       entry: {
         id: "generated-id",
         title: "Docs",
-        category: undefined,
+        category: "Proj",
         tags: [],
         note: undefined,
         start: fromGmt8(2026, 12, 3, 9),
@@ -36,6 +36,11 @@ describe("buildEntryFromForm", () => {
         pending: true,
       },
     });
+  });
+
+  it("accepts a blank work name", () => {
+    const result = buildEntryFromForm(draft, form({ title: "  " }), NOW, newId);
+    expect(result).toMatchObject({ ok: true, entry: { title: "", category: "Proj" } });
   });
 
   it("keeps the id and other fields when editing", () => {
@@ -59,8 +64,8 @@ describe("buildEntryFromForm", () => {
     );
     expect(result).toMatchObject({ ok: true, entry: { title: "Write docs", category: "Proj", note: "hi" } });
 
-    const blanks = buildEntryFromForm(draft, form({ category: "   ", note: "\n" }), NOW, newId);
-    expect(blanks).toMatchObject({ ok: true, entry: { category: undefined, note: undefined } });
+    const blankNote = buildEntryFromForm(draft, form({ note: "\n" }), NOW, newId);
+    expect(blankNote).toMatchObject({ ok: true, entry: { note: undefined } });
   });
 
   it("accepts minute-precision inputs", () => {
@@ -74,8 +79,8 @@ describe("buildEntryFromForm", () => {
   });
 
   it.each([
-    ["an empty title", { title: "" }, "Work name is required."],
-    ["a whitespace-only title", { title: "  \t " }, "Work name is required."],
+    ["an empty category", { category: "" }, "Category is required."],
+    ["a whitespace-only category", { category: "  \t " }, "Category is required."],
     ["a missing start", { startInput: "" }, "Start and end times are required."],
     ["a malformed end", { endInput: "tomorrow" }, "Start and end times are required."],
     ["end equal to start", { endInput: "2026-12-03T09:00:00" }, "End must be after start."],
@@ -84,10 +89,10 @@ describe("buildEntryFromForm", () => {
     expect(buildEntryFromForm(draft, form(partial), NOW, newId)).toEqual({ ok: false, error });
   });
 
-  it("checks the title before the times", () => {
-    expect(buildEntryFromForm(draft, form({ title: "", startInput: "" }), NOW, newId)).toEqual({
+  it("checks the category before the times", () => {
+    expect(buildEntryFromForm(draft, form({ category: "", startInput: "" }), NOW, newId)).toEqual({
       ok: false,
-      error: "Work name is required.",
+      error: "Category is required.",
     });
   });
 });

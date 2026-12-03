@@ -60,13 +60,27 @@ function settingsToData(settings: Settings) {
     mergeByCategory: settings.mergeByCategory,
     includeNotes: settings.includeNotes,
     includeTags: settings.includeTags,
+    settingsVersion: settings.settingsVersion ?? 2,
+  };
+}
+
+/** Settings saved by the previous version always stored mergeByCategory false. */
+function migrateSettings(data: Partial<Settings>): Settings {
+  const version = data.settingsVersion ?? 1;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...data,
+    mergeByCategory:
+      version < 2
+        ? true
+        : data.mergeByCategory ?? DEFAULT_SETTINGS.mergeByCategory,
+    settingsVersion: 2,
   };
 }
 
 export function dataToSettings(data: Partial<Settings> | null, updatedAt: number): Settings {
   return {
-    ...DEFAULT_SETTINGS,
-    ...(data ?? {}),
+    ...migrateSettings(data ?? {}),
     updatedAt,
     pending: false,
   };

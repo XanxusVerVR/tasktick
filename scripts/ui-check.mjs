@@ -230,13 +230,13 @@ try {
     `Daily summary (${today})`,
     "Total: 2h 15m (2 entries)",
     "",
-    "1. Deck design · Client A  1h 30m (1 entry)",
-    "2. Code review  45m (1 entry)",
+    "1. Client A  1h 30m (1 entry)",
+    "2. No category  45m (1 entry)",
   ].join("\n");
   check("today digest", await text(".summary-box"), digest);
   check("entry rows, newest first, with tags and note", await texts(".entry-row"), [
     "Code review\n11:00:00–11:45:00\n45m",
-    "Deck design\n09:00:00–10:30:00 · Client A\nclient\ndeck\nreview\n+1\n1h 30m\n📝",
+    "Client A\n09:00:00–10:30:00 · Deck design\nclient\ndeck\nreview\n+1\n1h 30m\n📝",
   ]);
 
   begin("Editing an entry");
@@ -258,6 +258,15 @@ try {
   await page.locator(".timer-big").click();
   check("timer starts", await text(".timer-big small"), "Stop");
   check("auto-stop hint", await text(".timer-card .hint"), "Auto-stops after 8 hours.");
+  const runningElapsed = await text(".timer-big strong");
+  await page.locator(".timer-pause").click();
+  check("pause freezes the timer", await text(".timer-big small"), "Stop");
+  check("pause label", await text(".timer-pause"), "Resume");
+  check("paused hint", await text(".timer-card .hint"), "Paused. Elapsed time is frozen until you resume.");
+  await settle(1100);
+  check("elapsed does not tick while paused", await text(".timer-big strong"), runningElapsed);
+  await page.locator(".timer-pause").click();
+  check("resume label", await text(".timer-pause"), "Pause");
   await page.locator(".timer-big").click();
   check("stopping asks for a name", await text(".sheet h3"), "What were you working on?");
   await page.locator(".sheet .icon-btn").click();
@@ -266,7 +275,16 @@ try {
   await page.locator(".card .actions button", { hasText: "Copy" }).click();
   await settle();
   check("copy toast", await text(".toast"), "Copied");
-  check("clipboard holds the digest", await page.evaluate(() => navigator.clipboard.readText()), digest);
+  check(
+    "clipboard holds the digest",
+    await page.evaluate(() => navigator.clipboard.readText()),
+    [
+      `Daily summary (${today})`,
+      "Total: 2h 15m (2 entries)",
+      "",
+      "1. Client A  2h 15m (2 entries)",
+    ].join("\n")
+  );
 
   begin("History");
   await openTab("History");
@@ -306,40 +324,34 @@ try {
       `90-day summary (${d90Start} – ${today})`,
       "Total: 5h 15m (4 entries)",
       "",
-      "1. Deck design · Client A  3h 30m (2 entries)",
-      "2. Planning · Internal  1h 00m (1 entry)",
-      "3. Code review  45m (1 entry)",
+      "1. Client A  4h 15m (3 entries)",
+      "2. Internal  1h 00m (1 entry)",
     ].join("\n")
   );
-  check("90 days: chart legends", (await texts(".legend-row")).map((row) => row.split("\n")[0]), [
-    "Deck design · Client A",
-    "Planning · Internal",
-    "Code review",
+  check("90 days: category chart legends", (await texts(".legend-row")).map((row) => row.split("\n")[0]), [
     "Client A",
     "Internal",
-    "No category",
   ]);
   await page.locator(".legend-row").first().click();
   const detail = await text(".sheet");
-  check("legend opens a detail sheet", detail.split("\n").slice(0, 3), ["Deck design · Client A", "×", "3h 30m · 2 entries"]);
-  check("detail lists entries with dates", detail, new RegExp(`${yesterday} 14:00:00–16:00:00 · Client A`));
+  check("legend opens a detail sheet", detail.split("\n").slice(0, 3), ["Client A", "×", "4h 15m · 3 entries"]);
+  check("detail lists entries with dates", detail, new RegExp(`${yesterday} 14:00:00–16:00:00 · Deck design`));
   await page.locator(".sheet .icon-btn").click();
 
-  await page.locator(".summary-card .switch").click();
-  await settle();
-  check("merge by category", (await text(".summary-box")).split("\n").slice(3), [
-    "1. Client A  3h 30m (2 entries)",
-    "2. Internal  1h 00m (1 entry)",
-    "3. No category  45m (1 entry)",
-  ]);
   await page.locator(".summary-row").first().click();
   check("merged row expands into titles", await text(".group-subrow"), "Deck design\n3h 30m · 2 entries");
   await page.locator(".summary-card .switch").click();
+  await settle();
+  check("work item summary after toggling", (await text(".summary-box")).split("\n").slice(3), [
+    "1. Deck design · Client A  3h 30m (2 entries)",
+    "2. Planning · Internal  1h 00m (1 entry)",
+    "3. Code review · Client A  45m (1 entry)",
+  ]);
   await page.locator('label:has-text("Include tags") input').check();
   await page.locator('label:has-text("Include notes") input').check();
   await settle();
   const withExtras = await text(".summary-box");
-  check("summary includes tags", withExtras, /3\. Code review \[urgent fix\] {2}45m \(1 entry\)/);
+  check("summary includes tags", withExtras, /3\. Code review · Client A \[urgent fix\] {2}45m \(1 entry\)/);
   check("summary includes notes", withExtras, /\nNotes:\n.* · Planning · Internal · Q1 plan\n/);
 
   begin("Settings");
@@ -372,6 +384,7 @@ try {
     mergeByCategory: false,
     includeNotes: true,
     includeTags: true,
+    settingsVersion: 2,
   });
   check("nothing pending at the end", await text(".sync-badge"), "Logged in");
 
@@ -380,8 +393,12 @@ try {
   await settle();
   await page.getByRole("button", { name: "+ Add past entry" }).click();
   check("add sheet opens", await text(".sheet h3"), "What were you working on?");
+  const category = page.locator('.sheet select[aria-label="Category"]');
+  check("category preselects the most recent use", await category.inputValue(), "Client A");
+  await category.selectOption("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  check("a name is required", await text(".sheet .error"), "Work name is required.");
+  check("a category is required", await text(".sheet .error"), "Category is required.");
+  await category.selectOption("Client A");
   const [startInput, endInput] = await page.locator('.sheet input[type="datetime-local"]').all();
   await page.locator(".combobox input").fill("Retro");
   await startInput.fill(`${today}T13:00:00`);
@@ -392,7 +409,7 @@ try {
   check("duration follows the times", await page.locator(".sheet .muted.small").innerText(), "Duration: 30m");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle(800);
-  check("new entry listed first", (await texts(".entry-row .entry-title"))[0], "Retro");
+  check("new entry listed first, shown by category", (await texts(".entry-row .entry-title"))[0], "Client A");
   check("new entry uploaded", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", false]]);
   check("today total includes it", await text(".total-card .big"), "2h 45m");
 
@@ -404,7 +421,7 @@ try {
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).click();
   await settle(800);
-  check("deleted entry disappears", await texts(".entry-row .entry-title"), ["Code review", "Deck design"]);
+  check("deleted entry disappears", await texts(".entry-row .entry-title"), ["Client A", "Client A"]);
   check("deletion uploaded as a tombstone", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", true]]);
   check("today total back to before", await text(".total-card .big"), "2h 15m");
 
@@ -447,7 +464,7 @@ try {
   await openTab("History");
   await page.locator(".history-search input").fill("imported");
   await settle();
-  check("imported entry appears in History", await texts(".entry-row .entry-title"), ["Imported task"]);
+  check("imported entry appears in History", await texts(".entry-row .entry-title"), ["Client A"]);
   await page.locator(".history-search button").click();
 
   begin("Reload");

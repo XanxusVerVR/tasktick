@@ -25,7 +25,7 @@ describe("pastEntryDraft", () => {
 });
 
 describe("autoStopDraft", () => {
-  const running = { startedAt: 1_000_000 };
+  const running = { startedAt: 1_000_000, elapsedMs: 0, resumedAt: 1_000_000 };
 
   it("is null with no timer or before the limit", () => {
     expect(autoStopDraft(null, Date.now())).toBeNull();
@@ -41,5 +41,19 @@ describe("autoStopDraft", () => {
         end: running.startedAt + AUTO_STOP_MS,
       });
     }
+  });
+
+  it("counts only active time when the timer was paused", () => {
+    const paused = {
+      startedAt: 1_000_000,
+      elapsedMs: AUTO_STOP_MS / 2,
+      resumedAt: null,
+    };
+    expect(autoStopDraft(paused, paused.startedAt + 20 * HOUR)).toBeNull();
+    expect(
+      autoStopDraft({ ...paused, elapsedMs: AUTO_STOP_MS }, paused.startedAt + 20 * HOUR)
+    ).toMatchObject({
+      entry: { start: paused.startedAt, end: paused.startedAt + AUTO_STOP_MS },
+    });
   });
 });

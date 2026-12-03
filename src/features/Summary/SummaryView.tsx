@@ -179,7 +179,9 @@ export function SummaryView({
       ) : (
         <>
           <div className="card chart-card">
-            <div className="chart-title">Work item share</div>
+            <div className="chart-title">
+              {settings.mergeByCategory ? "Category share" : "Work item share"}
+            </div>
             <PieChart
               rows={chartRows}
               theme={settings.theme}
@@ -218,7 +220,9 @@ export function SummaryView({
           </div>
 
           <div className="card chart-card">
-            <div className="chart-title">Top work items</div>
+            <div className="chart-title">
+              {settings.mergeByCategory ? "Top categories" : "Top work items"}
+            </div>
             <ItemRankingBar
               rows={chartRows}
               onSelect={(row) =>
@@ -227,16 +231,18 @@ export function SummaryView({
             />
           </div>
 
-          <div className="card chart-card">
-            <div className="chart-title">Category share</div>
-            <PieChart
-              rows={categoryRows}
-              theme={settings.theme}
-              onSelect={(row) =>
-                setDetail({ title: row.label, entries: row.entries })
-              }
-            />
-          </div>
+          {!settings.mergeByCategory && (
+            <div className="card chart-card">
+              <div className="chart-title">Category share</div>
+              <PieChart
+                rows={categoryRows}
+                theme={settings.theme}
+                onSelect={(row) =>
+                  setDetail({ title: row.label, entries: row.entries })
+                }
+              />
+            </div>
+          )}
 
           <div className="card summary-card">
             <SwitchLine

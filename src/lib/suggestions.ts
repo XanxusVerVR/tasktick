@@ -73,6 +73,80 @@ export function filterSuggestions(
 
 export type TagSuggestion = { tag: string; count: number };
 
+export type CategorySuggestion = {
+  category: string;
+  count: number;
+  lastUsedAt: number;
+};
+
+/** Categories seen in entries, newest use first. */
+export function buildCategoryHistory(entries: WorkEntry[]): CategorySuggestion[] {
+  const map = new Map<string, CategorySuggestion>();
+  for (const entry of entries) {
+    if (entry.deleted) continue;
+    const category = entry.category?.trim();
+    if (!category) continue;
+    const key = normKey(category);
+    const current = map.get(key) ?? { category, count: 0, lastUsedAt: 0 };
+    current.count += 1;
+    if (entry.start >= current.lastUsedAt) {
+      current.lastUsedAt = entry.start;
+      current.category = category;
+    }
+    map.set(key, current);
+  }
+  return [...map.values()].sort(
+    (a, b) =>
+      b.lastUsedAt - a.lastUsedAt ||
+      b.count - a.count ||
+      a.category.localeCompare(b.category)
+  );
+}
+
+/**
+ * The category dropdown's options: configured options plus categories from
+ * history, with the most recently used at the top. Falls back to the
+ * configured category name when there are none at all.
+ */
+export function buildCategoryOptions(
+  entries: WorkEntry[],
+  configured: string[],
+  fallback?: string
+): string[] {
+  const map = new Map<string, CategorySuggestion>();
+  for (const raw of configured) {
+    const category = raw.trim();
+    if (!category) continue;
+    map.set(normKey(category), { category, count: 0, lastUsedAt: 0 });
+  }
+  for (const item of buildCategoryHistory(entries)) {
+    map.set(normKey(item.category), {
+      category: item.category,
+      count: item.count,
+      lastUsedAt: item.lastUsedAt,
+    });
+  }
+  if (map.size === 0) {
+    const fallbackCategory = (fallback ?? "").trim();
+    if (fallbackCategory) {
+      map.set(normKey(fallbackCategory), {
+        category: fallbackCategory,
+        count: 0,
+        lastUsedAt: 0,
+      });
+    }
+  }
+  return [...map.values()]
+    .sort(
+      (a, b) =>
+        b.lastUsedAt - a.lastUsedAt ||
+        b.count - a.count ||
+        a.category.localeCompare(b.category)
+    )
+    .map((item) => item.category);
+}
+
+
 export function buildTagPool(entries: WorkEntry[]): TagSuggestion[] {
   const map = new Map<string, TagSuggestion>();
   for (const entry of entries) {

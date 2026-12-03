@@ -16,13 +16,19 @@ type Props = {
 };
 
 export function EntryRow({ entry, showDate = false, compact = false, onClick, disabled }: Props) {
+  const category = entry.category?.trim();
+  const title = entry.title.trim();
+  // Categories are the default presentation; the work name is secondary.
+  const primary = category || title || "Untitled";
+  const secondaryTitle = category && title ? ` · ${title}` : "";
+
   const content = (
     <>
       <div className="entry-main">
-        <div className="entry-title">{entry.title}</div>
+        <div className="entry-title">{primary}</div>
         <div className="entry-meta">
           {showDate ? fmtDateTime(entry.start) : fmtTime(entry.start)}–{fmtTime(entry.end)}
-          {entry.category ? ` · ${entry.category}` : ""}
+          {secondaryTitle}
         </div>
         {!compact && entry.tags.length > 0 && (
           <div className="chips small-chips">

@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import type { EditorDraft, Settings, WorkEntry } from "../../types";
-import { buildTagPool, buildTitleHistory } from "../../lib/suggestions";
+import {
+  buildCategoryOptions,
+  buildTagPool,
+  buildTitleHistory,
+} from "../../lib/suggestions";
 import {
   AUTO_STOP_HOURS,
   fmtDuration,
@@ -10,6 +14,7 @@ import {
 import { includesText, sameText } from "../../lib/text";
 import { InlineAdd } from "../../components/InlineAdd";
 import { Sheet } from "../../components/Sheet";
+import { CategorySelect } from "./CategorySelect";
 import { TitleCombobox } from "./TitleCombobox";
 import { buildEntryFromForm } from "./entryForm";
 
@@ -31,16 +36,27 @@ export function EntryEditor({
   onClose,
 }: Props) {
   const initial = draft.entry;
+  const history = useMemo(() => buildTitleHistory(entries), [entries]);
+  const tagPool = useMemo(() => buildTagPool(entries), [entries]);
+  const categoryOptions = useMemo(
+    () =>
+      buildCategoryOptions(
+        entries,
+        settings.categoryOptions,
+        settings.categoryName
+      ),
+    [entries, settings.categoryOptions, settings.categoryName]
+  );
+
   const [title, setTitle] = useState(initial.title);
-  const [category, setCategory] = useState(initial.category ?? "");
+  const [category, setCategory] = useState(
+    initial.category ?? categoryOptions[0] ?? ""
+  );
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [note, setNote] = useState(initial.note ?? "");
   const [startInput, setStartInput] = useState(toInputDateTime(initial.start));
   const [endInput, setEndInput] = useState(toInputDateTime(initial.end));
   const [error, setError] = useState("");
-
-  const history = useMemo(() => buildTitleHistory(entries), [entries]);
-  const tagPool = useMemo(() => buildTagPool(entries), [entries]);
 
   const toggleTag = (tag: string) => {
     setTags((current) =>
@@ -79,7 +95,16 @@ export function EntryEditor({
       )}
 
       <div className="field">
-        <label>Work name</label>
+        <label>{settings.categoryName} (required)</label>
+        <CategorySelect
+          value={category}
+          options={categoryOptions}
+          onChange={setCategory}
+        />
+      </div>
+
+      <div className="field">
+        <label>Work name (optional)</label>
         <TitleCombobox
           value={title}
           onChange={setTitle}
@@ -89,31 +114,6 @@ export function EntryEditor({
           }}
           autoFocus={draft.mode === "new"}
         />
-      </div>
-
-      <div className="field">
-        <label>{settings.categoryName} (optional)</label>
-        <input
-          className="input"
-          type="text"
-          value={category}
-          placeholder={settings.categoryName}
-          onChange={(event) => setCategory(event.target.value)}
-        />
-        {settings.categoryOptions.length > 0 && (
-          <div className="chips">
-            {settings.categoryOptions.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={`chip${sameText(category, option) ? " on" : ""}`}
-                onClick={() => setCategory(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="field">

@@ -35,8 +35,9 @@ function setup(
     />
   );
   const field = (placeholder: string) => screen.getByPlaceholderText(placeholder) as HTMLInputElement;
+  const category = () => screen.getByLabelText("Category") as HTMLSelectElement;
   const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  return { onSave, onDelete, onClose, field, save };
+  return { onSave, onDelete, onClose, field, category, save };
 }
 
 const chip = (name: string) => screen.getByRole("button", { name });
@@ -55,18 +56,29 @@ afterEach(() => {
 });
 
 describe("EntryEditor: new entry", () => {
-  it("asks what you worked on, labels the category field from settings, and shows the duration", () => {
+  it("labels the work name as optional and the category as required", () => {
     setup();
     expect(screen.getByRole("heading").textContent).toBe("What were you working on?");
-    expect(screen.getByText("Client (optional)")).toBeTruthy();
+    expect(screen.getByText("Client (required)")).toBeTruthy();
+    expect(screen.getByText("Work name (optional)")).toBeTruthy();
     expect(duration()).toBe("Duration: 1h 30m");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
+  it("puts the most recently used category first and preselects it", () => {
+    const { category } = setup();
+    expect([...category().options].map((option) => option.textContent)).toEqual([
+      "Select category",
+      "Client A",
+      "Internal",
+    ]);
+    expect(category().value).toBe("Client A");
+  });
+
   it("saves a complete entry", () => {
-    const { field, save, onSave } = setup();
+    const { field, category, save, onSave } = setup();
+    fireEvent.change(category(), { target: { value: "Internal" } });
     fireEvent.change(field("Work name"), { target: { value: "  Write   docs " } });
-    fireEvent.click(chip("Internal"));
     fireEvent.click(chip("ops"));
     fireEvent.change(field("New tag"), { target: { value: "draft" } });
     fireEvent.keyDown(field("New tag"), { key: "Enter" });
@@ -87,13 +99,27 @@ describe("EntryEditor: new entry", () => {
     });
   });
 
+  it("saves with an empty work name", () => {
+    const { field, save, onSave } = setup();
+    fireEvent.change(field("Work name"), { target: { value: "   " } });
+    save();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ title: "", category: "Client A" });
+  });
+
   it("picking a suggestion fills in its last category", () => {
-    const { field } = setup();
+    const { field, category } = setup();
     fireEvent.change(field("Work name"), { target: { value: "deck" } });
-    fireEvent.click(screen.getByRole("option"));
+    fireEvent.click(document.querySelector(".suggest-row") as HTMLElement);
     expect(field("Work name").value).toBe("Deck design");
-    expect(field("Client").value).toBe("Client A");
-    expect(chip("Client A").className).toBe("chip on");
+    expect(category().value).toBe("Client A");
+  });
+
+  it("refuses to save without a category", () => {
+    const { category, save, onSave } = setup();
+    fireEvent.change(category(), { target: { value: "" } });
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(error()).toBe("Category is required.");
   });
 
   it("offers the most used tags and toggles them", () => {
@@ -109,7 +135,6 @@ describe("EntryEditor: new entry", () => {
 
   it("does not add a tag twice, ignoring case", () => {
     const { field, save, onSave } = setup();
-    fireEvent.change(field("Work name"), { target: { value: "X" } });
     for (const value of ["Ops", "ops", "OPS"]) {
       fireEvent.change(field("New tag"), { target: { value } });
       fireEvent.keyDown(field("New tag"), { key: "Enter" });
@@ -120,12 +145,11 @@ describe("EntryEditor: new entry", () => {
   });
 
   it.each([
-    ["without a name", {}, "Work name is required."],
     ["with end before start", { end: "2026-12-03T08:00:00" }, "End must be after start."],
     ["with a cleared start", { start: "" }, "Start and end times are required."],
   ])("refuses to save %s", (_name, times: { start?: string; end?: string }, message) => {
     const { field, save, onSave } = setup();
-    if (Object.keys(times).length) fireEvent.change(field("Work name"), { target: { value: "X" } });
+    fireEvent.change(field("Work name"), { target: { value: "X" } });
     const [startInput, endInput] = document.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     if (times.start !== undefined) fireEvent.change(startInput, { target: { value: times.start } });
     if (times.end !== undefined) fireEvent.change(endInput, { target: { value: times.end } });
@@ -169,12 +193,20 @@ describe("EntryEditor: editing", () => {
   });
 
   it("starts from the entry's values and keeps its id", () => {
-    const { field, save, onSave } = setup({ mode: "edit", entry: existing });
+    const { field, category, save, onSave } = setup({ mode: "edit", entry: existing });
     expect(screen.getByRole("heading").textContent).toBe("Edit entry");
     expect(field("Work name").value).toBe("Planning");
+    expect(category().value).toBe("Internal");
     expect(field("Anything worth remembering").value).toBe("Q1");
     save();
-    expect(onSave.mock.calls[0][0]).toMatchObject({ id: "keep", title: "Planning", tags: ["ops"], updatedAt: NOW });
+    expect(onSave.mock.calls[0][0]).toMatchObject({ id: "keep", title: "Planning", category: "Internal", tags: ["ops"], updatedAt: NOW });
+  });
+
+  it("keeps a category that is not in the options list", () => {
+    const other = { ...existing, category: "Legacy" };
+    const { category } = setup({ mode: "edit", entry: other });
+    expect(category().value).toBe("Legacy");
+    expect([...category().options].map((option) => option.textContent)).toContain("Legacy");
   });
 
   it("deletes only after confirmation", () => {

@@ -16,8 +16,9 @@ export type EntryForm = {
 export type EntryFormResult = { ok: true; entry: WorkEntry } | { ok: false; error: string };
 
 /**
- * Validate the form and build the entry to save. New entries get a fresh id;
- * every saved entry is pending until the server confirms it.
+ * Validate the form and build the entry to save. The work name is optional;
+ * the category is required. New entries get a fresh id; every saved entry is
+ * pending until the server confirms it.
  */
 export function buildEntryFromForm(
   draft: EditorDraft,
@@ -25,8 +26,10 @@ export function buildEntryFromForm(
   now: number = Date.now(),
   newId: () => string = () => crypto.randomUUID()
 ): EntryFormResult {
+  const category = cleanLabel(form.category);
+  if (!category) return { ok: false, error: "Category is required." };
+
   const title = cleanLabel(form.title);
-  if (!title) return { ok: false, error: "Work name is required." };
 
   const start = fromInputDateTime(form.startInput);
   const end = fromInputDateTime(form.endInput);
@@ -41,7 +44,7 @@ export function buildEntryFromForm(
       ...draft.entry,
       id: draft.mode === "new" ? newId() : draft.entry.id,
       title,
-      category: form.category.trim() || undefined,
+      category,
       tags: form.tags,
       note: form.note.trim() || undefined,
       start,

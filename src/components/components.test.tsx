@@ -22,7 +22,7 @@ describe("EntryRow", () => {
   it("shows title, time range, category, duration, first three tags and a note marker", () => {
     render(<EntryRow entry={entry} onClick={() => {}} />);
     const row = screen.getByRole("button");
-    expect(row).toHaveProperty("textContent", "Deck design09:00:00–10:30:00 · Client Aonetwothree+21h 30m📝");
+    expect(row).toHaveProperty("textContent", "Client A09:00:00–10:30:00 · Deck designonetwothree+21h 30m📝");
   });
 
   it("calls onClick with the entry", () => {
@@ -47,7 +47,7 @@ describe("EntryRow", () => {
 
   it("compact with a date: no tags or note marker", () => {
     const { container } = render(<EntryRow entry={entry} showDate compact />);
-    expect(container.textContent).toBe("Deck design2026-12-03 09:00:00–10:30:00 · Client A1h 30m");
+    expect(container.textContent).toBe("Client A2026-12-03 09:00:00–10:30:00 · Deck design1h 30m");
   });
 
   it("omits the category, tag chips and note marker when absent", () => {

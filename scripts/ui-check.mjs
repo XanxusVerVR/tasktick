@@ -72,7 +72,7 @@ const session = {
   user,
 };
 
-const entryRow = (id, title, category, tags, start, end, note) => ({
+const entryRow = (id, title, category, tags, start, end, note, details = {}) => ({
   id,
   title,
   category,
@@ -80,11 +80,12 @@ const entryRow = (id, title, category, tags, start, end, note) => ({
   start_at: iso(start),
   end_at: iso(end),
   note,
+  details,
   updated_at: iso(Date.now() - 3600e3),
   deleted: false,
 });
 const remoteEntries = [
-  entryRow("e1", "Deck design", "Client A", ["client", "deck", "review", "extra"], at(0, 9), at(0, 10, 30), "Reviewed with the client"),
+  entryRow("e1", "Deck design", "Client A", ["client", "deck", "review", "extra"], at(0, 9), at(0, 10, 30), "Reviewed with the client", { location: ["Office"], people: ["Amy", "Bob"] }),
   entryRow("e2", "Code review", null, [], at(0, 11), at(0, 11, 45), null),
   entryRow("e3", "Deck design", "Client A", ["deck"], at(-1, 14), at(-1, 16), null),
   entryRow("e4", "Planning", "Internal", ["ops"], at(-3, 10), at(-3, 11), "Q1 plan"),
@@ -412,10 +413,26 @@ try {
   check("end must be after start", await text(".sheet .error"), "End must be after start.");
   await endInput.fill(`${today}T13:30:00`);
   check("duration follows the times", await page.locator(".sheet .muted.small").innerText(), "Duration: 30m");
+  check("details: the category's fields are shown", await texts(".sheet .detail-field > label"), ["Location", "People"]);
+  await page.getByRole("button", { name: "Location: Office" }).click();
+  await page.getByRole("button", { name: "People: Amy" }).click();
+  await page.getByRole("button", { name: "People: Bob" }).click();
+  await page.getByRole("button", { name: "More fields" }).click();
+  const modeInput = page.locator('.sheet input[placeholder="New mode"]');
+  await modeInput.fill("Remote");
+  await modeInput.press("Enter");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle(800);
   check("new entry listed first, shown by category", (await texts(".entry-row .entry-title"))[0], "Client A");
   check("new entry uploaded", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", false]]);
+  check("details uploaded", lastPush("entries")?.[0]?.details, { location: ["Office"], people: ["Amy", "Bob"], mode: ["Remote"] });
+  await page.getByRole("button", { name: "+ Add past entry" }).click();
+  check(
+    "details: the next entry fills in the category's last values",
+    await page.locator(".sheet .detail-chip.on").allInnerTexts(),
+    ["Office", "Amy", "Bob", "Remote"]
+  );
+  await page.locator(".sheet .icon-btn").click();
   check("today total includes it", await text(".total-card .big"), "2h 45m");
 
   begin("Deleting an entry");

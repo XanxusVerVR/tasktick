@@ -1,3 +1,18 @@
+/** The extra details an entry can carry; each holds any number of values. */
+export const DETAIL_FIELDS = [
+  { key: "location", label: "Location" },
+  { key: "environment", label: "Environment" },
+  { key: "client", label: "Client" },
+  { key: "people", label: "People" },
+  { key: "app", label: "App" },
+  { key: "mode", label: "Mode" },
+] as const;
+
+export type DetailKey = (typeof DETAIL_FIELDS)[number]["key"];
+
+/** Only fields with at least one value are kept. */
+export type EntryDetails = Partial<Record<DetailKey, string[]>>;
+
 export type WorkEntry = {
   id: string;
   title: string;
@@ -6,6 +21,7 @@ export type WorkEntry = {
   start: number;
   end: number;
   note?: string;
+  details?: EntryDetails;
   updatedAt: number;
   deleted?: boolean;
   /** local-only: true when not yet confirmed by the server */

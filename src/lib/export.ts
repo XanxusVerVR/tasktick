@@ -1,5 +1,6 @@
 import type { WorkEntry } from "../types";
 import { fmtDateTime, fromInputDateTime } from "./time";
+import { cleanDetails } from "./details";
 
 function csvCell(value: string): string {
   if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
@@ -15,6 +16,8 @@ export function toJSON(entries: WorkEntry[]): string {
     start: fmtDateTime(entry.start),
     end: fmtDateTime(entry.end),
     note: entry.note ?? null,
+    // Left out when empty, so older backups and exports look the same.
+    details: entry.details,
     deleted: Boolean(entry.deleted),
   }));
   return JSON.stringify({ exportedAt: fmtDateTime(Date.now()), entries: clean }, null, 2);
@@ -114,6 +117,7 @@ export function parseJSONBackup(text: string): WorkEntry[] {
         typeof row.note === "string" && row.note.trim()
           ? row.note.trim()
           : undefined,
+      details: cleanDetails(row.details),
       deleted: row.deleted === true,
       updatedAt: now,
       pending: true,

@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from "../types";
 import { supabase } from "./supabase";
 import { retentionCutoffMs } from "./time";
 import { byStartDesc } from "./entries";
+import { cleanDetails } from "./details";
 
 type Client = NonNullable<typeof supabase>;
 
@@ -14,6 +15,8 @@ export type EntryRow = {
   start_at: string;
   end_at: string;
   note: string | null;
+  /** absent on rows from before the column existed */
+  details?: unknown;
   updated_at: string;
   deleted: boolean;
 };
@@ -32,6 +35,7 @@ export function rowToEntry(row: EntryRow): WorkEntry {
     start: Date.parse(row.start_at),
     end: Date.parse(row.end_at),
     note: row.note ?? undefined,
+    details: cleanDetails(row.details),
     updatedAt: Date.parse(row.updated_at),
     deleted: row.deleted,
     pending: false,
@@ -48,6 +52,7 @@ function entryToRow(entry: WorkEntry, userId: string) {
     start_at: new Date(entry.start).toISOString(),
     end_at: new Date(entry.end).toISOString(),
     note: entry.note ?? null,
+    details: entry.details ?? {},
     deleted: Boolean(entry.deleted),
   };
 }
@@ -162,7 +167,7 @@ export async function syncAll(
     const keptLocal = localEntries.filter((entry) => entry.start >= cutoff);
     const { data: remoteRows, error: pullError } = await supabase
       .from("entries")
-      .select("id,title,category,tags,start_at,end_at,note,updated_at,deleted")
+      .select("id,title,category,tags,start_at,end_at,note,details,updated_at,deleted")
       .eq("user_id", userId);
     if (pullError) throw pullError;
 

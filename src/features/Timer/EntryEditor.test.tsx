@@ -146,6 +146,7 @@ describe("EntryEditor: new entry", () => {
       category: "Internal",
       tags: ["ops", "draft"],
       note: "first pass",
+      details: undefined,
       start,
       end,
       updatedAt: NOW,
@@ -311,5 +312,110 @@ describe("EntryEditor: editing", () => {
     confirm.mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledWith(existing);
+  });
+});
+
+describe("EntryEditor: details", () => {
+  const dev = (days: number, details: Record<string, string[]>, extra = {}) =>
+    makeEntry({ category: "Dev", start: start - days * 86400e3, details, ...extra });
+  const devHistory = [
+    dev(1, { app: ["Admin"], people: ["Amy", "Bob"] }),
+    dev(2, { app: ["App A"], environment: ["Test"] }),
+    makeEntry({ category: "Meeting", start: start - 86400e3, details: { client: ["Acme"], mode: ["Remote"] } }),
+    makeEntry({ category: "Empty", start: start - 3 * 86400e3 }),
+  ];
+
+  function setupDetails(draft: EditorDraft = newEntryDraft(start, end)) {
+    const onSave = vi.fn();
+    render(
+      <EntryEditor
+        draft={draft}
+        entries={devHistory}
+        settings={DEFAULT_SETTINGS}
+        onSave={onSave}
+        onSaveMany={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const category = () => screen.getByLabelText("Category") as HTMLSelectElement;
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = () => onSave.mock.calls.at(-1)?.[0];
+    return { category, save, saved, onSave };
+  }
+
+  const fieldLabels = () =>
+    [...document.querySelectorAll(".detail-field > label")].map((label) => label.textContent);
+  const value = (field: string, name: string) =>
+    screen.getByRole("button", { name: `${field}: ${name}` });
+
+  it("shows the category's fields and fills in its last values", () => {
+    const { category, save, saved } = setupDetails();
+    expect(category().value).toBe("Dev");
+    expect(fieldLabels()).toEqual(["Environment", "People", "App"]);
+    expect(value("App", "Admin").getAttribute("aria-pressed")).toBe("true");
+    expect(value("App", "App A").getAttribute("aria-pressed")).toBe("false");
+    save();
+    expect(saved().details).toEqual({ app: ["Admin"], people: ["Amy", "Bob"] });
+  });
+
+  it("selects several values in one field", () => {
+    const { save, saved } = setupDetails();
+    fireEvent.click(value("App", "App A"));
+    fireEvent.click(value("People", "Amy"));
+    save();
+    expect(saved().details).toEqual({ app: ["Admin", "App A"], people: ["Bob"] });
+  });
+
+  it("adds a new value to a field", () => {
+    const { save, saved } = setupDetails();
+    expect(screen.queryByPlaceholderText("New people")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add people" }));
+    const input = screen.getByPlaceholderText("New people") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: " Cara " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    save();
+    expect(saved().details.people).toEqual(["Amy", "Bob", "Cara"]);
+  });
+
+  it("refills for a newly picked category until the details are changed by hand", () => {
+    const { category, save, saved } = setupDetails();
+    fireEvent.change(category(), { target: { value: "Meeting" } });
+    expect(fieldLabels()).toEqual(["Client", "Mode"]);
+    save();
+    expect(saved().details).toEqual({ client: ["Acme"], mode: ["Remote"] });
+
+    fireEvent.click(value("Mode", "Remote"));
+    fireEvent.change(category(), { target: { value: "Dev" } });
+    save();
+    expect(saved().details).toEqual({ client: ["Acme"] });
+    // A field with a value stays visible even if the category does not use it.
+    expect(fieldLabels()).toEqual(["Environment", "Client", "People", "App"]);
+  });
+
+  it("keeps the other fields under More fields", () => {
+    setupDetails();
+    expect(screen.queryByPlaceholderText("New location")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More fields" }));
+    expect(fieldLabels()).toEqual(["Location", "Environment", "Client", "People", "App", "Mode"]);
+    expect(value("Client", "Acme")).toBeTruthy();
+    // A field with nothing to pick yet offers the text field straight away.
+    expect(screen.getByPlaceholderText("New location")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More fields" })).toBeNull();
+  });
+
+  it("a category without history shows only More fields", () => {
+    const { category } = setupDetails();
+    fireEvent.change(category(), { target: { value: "Empty" } });
+    expect(fieldLabels()).toEqual([]);
+    expect(screen.getByRole("button", { name: "More fields" })).toBeTruthy();
+  });
+
+  it("editing keeps the entry's own details instead of filling in", () => {
+    const existing = makeEntry({ id: "old", category: "Dev", start, end, details: { location: ["Home"] } });
+    const { save, saved } = setupDetails({ mode: "edit", entry: existing });
+    expect(fieldLabels()).toEqual(["Location", "Environment", "People", "App"]);
+    expect(value("App", "Admin").getAttribute("aria-pressed")).toBe("false");
+    save();
+    expect(saved().details).toEqual({ location: ["Home"] });
   });
 });

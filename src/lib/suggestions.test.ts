@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCategoryHistory,
   buildCategoryOptions,
+  buildDetailProfile,
   buildTagPool,
   buildTitleHistory,
   filterSuggestions,
@@ -9,6 +10,7 @@ import {
 } from "./suggestions";
 import { DAY_MS, fromGmt8 } from "./time";
 import { makeEntry } from "../test/fixtures";
+import type { WorkEntry } from "../types";
 
 const now = fromGmt8(2026, 12, 3, 12);
 const daysAgo = (n: number) => now - n * DAY_MS;
@@ -169,5 +171,73 @@ describe("buildTagPool", () => {
       { tag: "api", count: 1 },
       { tag: "ops", count: 1 },
     ]);
+  });
+});
+
+describe("buildDetailProfile", () => {
+  const dev = (n: number, details: WorkEntry["details"], extra: Partial<WorkEntry> = {}) =>
+    makeEntry({ category: "Dev", start: daysAgo(n), details, ...extra });
+
+  it("shows the fields used in the category's recent entries, in field order", () => {
+    const profile = buildDetailProfile(
+      [
+        dev(1, { app: ["Admin"] }),
+        dev(2, { environment: ["Test"], app: ["App A"] }),
+        makeEntry({ category: "Meeting", start: daysAgo(1), details: { client: ["Acme"] } }),
+      ],
+      "dev"
+    );
+    expect(profile.shown).toEqual(["environment", "app"]);
+  });
+
+  it("only looks at the newest entries of the category", () => {
+    const entries = [
+      ...Array.from({ length: 3 }, (_, i) => dev(i + 1, { app: ["Admin"] })),
+      dev(10, { location: ["Office"] }),
+    ];
+    expect(buildDetailProfile(entries, "Dev", 3).shown).toEqual(["app"]);
+    expect(buildDetailProfile(entries, "Dev", 4).shown).toEqual(["location", "app"]);
+  });
+
+  it("fills in the newest entry's details, skipping deleted entries", () => {
+    const profile = buildDetailProfile(
+      [
+        dev(0, { app: ["Gone"] }, { deleted: true }),
+        dev(3, { app: ["Old"] }),
+        dev(1, { app: ["Admin"], people: ["Amy", "Bob"] }),
+      ],
+      "Dev"
+    );
+    expect(profile.last).toEqual({ app: ["Admin"], people: ["Amy", "Bob"] });
+    expect(profile.shown).toEqual(["people", "app"]);
+  });
+
+  it("orders options by use in the category, then by use anywhere", () => {
+    const profile = buildDetailProfile(
+      [
+        dev(1, { client: ["Beta"] }),
+        dev(2, { client: ["Beta", "Acme"] }),
+        makeEntry({ category: "Meeting", start: daysAgo(1), details: { client: ["Zeta", "Zeta"] } }),
+        makeEntry({ category: "Meeting", start: daysAgo(2), details: { client: ["Zeta", "acme"] } }),
+      ],
+      "Dev"
+    );
+    expect(profile.options.client).toEqual(["Beta", "Acme", "Zeta"]);
+    expect(profile.options.location).toEqual([]);
+  });
+
+  it("caps each field's options", () => {
+    const entries = Array.from({ length: 15 }, (_, i) => dev(i, { people: [`P${i}`] }));
+    expect(buildDetailProfile(entries, "Dev", 20, 12).options.people).toHaveLength(12);
+  });
+
+  it("with no category or no history, shows nothing and fills nothing", () => {
+    const entries = [makeEntry({ category: "Meeting", details: { client: ["Acme"] } })];
+    for (const category of ["", "New"]) {
+      const profile = buildDetailProfile(entries, category);
+      expect(profile.shown).toEqual([]);
+      expect(profile.last).toEqual({});
+      expect(profile.options.client).toEqual(["Acme"]);
+    }
   });
 });

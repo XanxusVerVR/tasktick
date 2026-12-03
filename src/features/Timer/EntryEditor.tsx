@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import type { EditorDraft, Settings, WorkEntry } from "../../types";
+import type { EditorDraft, EntryDetails, Settings, WorkEntry } from "../../types";
 import {
   buildCategoryOptions,
+  buildDetailProfile,
   buildTagPool,
   buildTitleHistory,
 } from "../../lib/suggestions";
@@ -17,6 +18,7 @@ import { includesText, sameText } from "../../lib/text";
 import { InlineAdd } from "../../components/InlineAdd";
 import { Sheet } from "../../components/Sheet";
 import { CategorySelect } from "./CategorySelect";
+import { DetailFields } from "./DetailFields";
 import { TitleCombobox } from "./TitleCombobox";
 import { buildEntryFromForm, buildSegmentEntries } from "./entryForm";
 
@@ -56,6 +58,26 @@ export function EntryEditor({
       ? initial.category ?? categoryOptions[0] ?? ""
       : initial.category ?? ""
   );
+  const isNew = draft.mode === "new";
+  const profile = useMemo(() => buildDetailProfile(entries, category), [entries, category]);
+  // A new entry starts on what its category used last time; an edited one
+  // keeps its own details.
+  const [details, setDetails] = useState<EntryDetails>(
+    () => initial.details ?? (isNew ? buildDetailProfile(entries, category).last : {})
+  );
+  // Once the details are changed by hand, picking another category keeps them.
+  const [detailsTouched, setDetailsTouched] = useState(false);
+
+  const changeCategory = (next: string) => {
+    setCategory(next);
+    if (isNew && !detailsTouched) setDetails(buildDetailProfile(entries, next).last);
+  };
+
+  const changeDetails = (next: EntryDetails) => {
+    setDetails(next);
+    setDetailsTouched(true);
+  };
+
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [note, setNote] = useState(initial.note ?? "");
   const [startInput, setStartInput] = useState(toInputDateTime(initial.start));
@@ -78,7 +100,7 @@ export function EntryEditor({
 
   const handleSave = () => {
     if (segments) {
-      const many = buildSegmentEntries(segments, { title, category, tags, note });
+      const many = buildSegmentEntries(segments, { title, category, tags, note, details });
       if (many.ok) onSaveMany(many.entries);
       else setError(many.error);
       return;
@@ -88,6 +110,7 @@ export function EntryEditor({
       category,
       tags,
       note,
+      details,
       startInput,
       endInput,
     });
@@ -117,9 +140,11 @@ export function EntryEditor({
         <CategorySelect
           value={category}
           options={categoryOptions}
-          onChange={setCategory}
+          onChange={changeCategory}
         />
       </div>
+
+      <DetailFields details={details} profile={profile} onChange={changeDetails} />
 
       <div className="field">
         <label>Work name (optional)</label>
@@ -128,7 +153,7 @@ export function EntryEditor({
           onChange={setTitle}
           history={history}
           onPick={(suggestion) => {
-            setCategory(suggestion.lastCategory);
+            changeCategory(suggestion.lastCategory);
           }}
           autoFocus={draft.mode === "new"}
         />

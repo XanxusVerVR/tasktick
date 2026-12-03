@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEntryFromForm, type EntryForm } from "./entryForm";
+import { buildEntryFromForm, buildSegmentEntries, type EntryForm } from "./entryForm";
 import { newEntryDraft } from "../../app/drafts";
 import { fromGmt8 } from "../../lib/time";
 import { makeEntry } from "../../test/fixtures";
@@ -12,6 +12,7 @@ const form = (partial: Partial<EntryForm> = {}): EntryForm => ({
   category: "Proj",
   tags: [],
   note: "",
+  details: {},
   startInput: "2026-12-03T09:00:00",
   endInput: "2026-12-03T10:30:00",
   ...partial,
@@ -94,5 +95,35 @@ describe("buildEntryFromForm", () => {
       ok: false,
       error: "Category is required.",
     });
+  });
+});
+
+describe("details", () => {
+  it("saves cleaned details and leaves them out when empty", () => {
+    const result = buildEntryFromForm(
+      draft,
+      form({ details: { people: [" Amy ", "amy", "Bob"], location: [] } }),
+      NOW,
+      newId
+    );
+    expect(result).toMatchObject({ ok: true, entry: { details: { people: ["Amy", "Bob"] } } });
+    const empty = buildEntryFromForm(draft, form({ details: { location: [] } }), NOW, newId);
+    expect(empty.ok && empty.entry.details).toBeUndefined();
+  });
+
+  it("gives every stretch of a paused timer the same details", () => {
+    const result = buildSegmentEntries(
+      [
+        { start: 1, end: 2 },
+        { start: 3, end: 4 },
+      ],
+      { title: "", category: "Proj", tags: [], note: "", details: { mode: ["Remote"] } },
+      NOW,
+      newId
+    );
+    expect(result.ok && result.entries.map((entry) => entry.details)).toEqual([
+      { mode: ["Remote"] },
+      { mode: ["Remote"] },
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { WorkEntry } from "../types";
+import { DETAIL_FIELDS, type DetailKey, type EntryDetails, type WorkEntry } from "../types";
 import { DAY_MS } from "./time";
 import { normKey } from "./text";
 
@@ -142,4 +142,66 @@ export function buildTagPool(entries: WorkEntry[]): TagSuggestion[] {
     }
   }
   return [...map.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+export type DetailProfile = {
+  /** fields used in the category's recent entries, in DETAIL_FIELDS order */
+  shown: DetailKey[];
+  /** the category's newest details, to fill in a new entry */
+  last: EntryDetails;
+  /** values to offer per field: most used in the category, then anywhere */
+  options: Record<DetailKey, string[]>;
+};
+
+/** Count values per field, keeping the newest spelling of each. */
+function countValues(entries: readonly WorkEntry[], key: DetailKey): Map<string, { value: string; count: number }> {
+  const map = new Map<string, { value: string; count: number }>();
+  for (const entry of entries) {
+    for (const raw of entry.details?.[key] ?? []) {
+      const value = raw.trim();
+      if (!value) continue;
+      const norm = normKey(value);
+      const current = map.get(norm) ?? { value, count: 0 };
+      current.count += 1;
+      map.set(norm, current);
+    }
+  }
+  return map;
+}
+
+const byCount = (a: { value: string; count: number }, b: { value: string; count: number }) =>
+  b.count - a.count || a.value.localeCompare(b.value);
+
+/**
+ * What the details part of the form learns from history: which fields the
+ * category uses (its newest `window` entries), what it used last time, and
+ * which values to offer.
+ */
+export function buildDetailProfile(
+  entries: WorkEntry[],
+  category: string,
+  window = 20,
+  limit = 12
+): DetailProfile {
+  const live = entries.filter((entry) => !entry.deleted).sort((a, b) => b.start - a.start);
+  const key = normKey(category);
+  const recent = key
+    ? live.filter((entry) => normKey(entry.category) === key).slice(0, window)
+    : [];
+
+  const shown = DETAIL_FIELDS.map((field) => field.key).filter((field) =>
+    recent.some((entry) => (entry.details?.[field]?.length ?? 0) > 0)
+  );
+
+  const options = {} as Record<DetailKey, string[]>;
+  for (const { key: field } of DETAIL_FIELDS) {
+    const local = [...countValues(recent, field).values()].sort(byCount);
+    const seen = new Set(local.map((item) => normKey(item.value)));
+    const global = [...countValues(live, field).values()]
+      .filter((item) => !seen.has(normKey(item.value)))
+      .sort(byCount);
+    options[field] = [...local, ...global].slice(0, limit).map((item) => item.value);
+  }
+
+  return { shown, last: recent[0]?.details ?? {}, options };
 }

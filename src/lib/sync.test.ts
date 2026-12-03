@@ -157,6 +157,25 @@ describe("rowToEntry", () => {
       pending: false,
     });
   });
+
+  it("reads details, dropping anything malformed", () => {
+    const row = {
+      id: "a",
+      title: "Docs",
+      category: "Dev",
+      tags: [],
+      start_at: "2026-12-03T01:00:00.000Z",
+      end_at: "2026-12-03T02:00:00.000Z",
+      note: null,
+      updated_at: "2026-12-03T03:00:00.000Z",
+      deleted: false,
+    };
+    expect(rowToEntry({ ...row, details: { app: ["Admin", 5], planet: ["Mars"] } }).details).toEqual({
+      app: ["Admin"],
+    });
+    expect(rowToEntry({ ...row, details: {} }).details).toBeUndefined();
+    expect(rowToEntry({ ...row, details: null }).details).toBeUndefined();
+  });
 });
 
 describe("dataToSettings", () => {
@@ -203,9 +222,26 @@ describe("syncAll: entries", () => {
         start_at: iso(local.start),
         end_at: iso(local.end),
         note: null,
+        details: {},
         deleted: false,
       },
     ]);
+  });
+
+  it("pulls and pushes details", async () => {
+    const remote = makeEntry({ id: "r", updatedAt: 100_000 });
+    db.state.entryRows = [{ ...remoteRow(remote), details: { client: ["Acme"] } }];
+    const local = makeEntry({ id: "l", details: { mode: ["Remote"] }, pending: true });
+
+    const result = await syncAll(USER, [local], localSettings());
+
+    expect(result.entries.find((e) => e.id === "r")?.details).toEqual({ client: ["Acme"] });
+    const [pushed] = upserts("entries") as Record<string, unknown>[][];
+    expect(pushed[0]).toMatchObject({ id: "l", details: { mode: ["Remote"] } });
+    const pull = db.state.calls.find(
+      (call) => call.table === "entries" && call.ops.some((op) => op.name === "select" && String(op.args[0]).startsWith("id,title"))
+    );
+    expect(String(pull?.ops.find((op) => op.name === "select")?.args[0]).split(",")).toContain("details");
   });
 
   it("does not push when timestamps are equal", async () => {

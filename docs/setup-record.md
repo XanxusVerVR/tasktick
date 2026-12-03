@@ -226,6 +226,17 @@ select cron.schedule(
 | 函式清理測試 | 插入 2024-01-01 測試列 → `prune_old_entries()` 回傳 `removed = 1`，該列已不存在 |
 | 函式權限 | `anon`、`authenticated` 皆無 execute 權限 |
 
+### 3.7 紀錄細項欄位 SQL（**尚未執行**；部署新版前必須先執行，可重複執行）
+
+```sql
+alter table public.entries
+  add column if not exists details jsonb not null default '{}'::jsonb;
+```
+
+- 存放地點、環境、客戶、人、應用、方式，格式 `{"location": ["Office"], "people": ["Amy", "Bob"]}`；只有有值的欄位才會出現。
+- 新版同步的讀取與上傳都會帶 `details`，欄位不存在時同步會失敗，所以要先執行這段 SQL 再部署。
+- 設計見 `docs/superpowers/specs/2026-12-04-entry-details-design.md`。
+
 ---
 
 ## 4. 本機環境現況（已存在，沒有新安裝）

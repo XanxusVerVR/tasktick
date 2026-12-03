@@ -150,6 +150,28 @@ describe("parseJSONBackup", () => {
     ]);
   });
 
+  it("round-trips details and drops malformed ones", () => {
+    const withDetails = makeEntry({
+      id: "d1",
+      category: "Dev",
+      details: { app: ["Admin"], people: ["Amy", "Bob"] },
+      start: full.start,
+      end: full.end,
+    });
+    expect(JSON.parse(toJSON([withDetails])).entries[0].details).toEqual({
+      app: ["Admin"],
+      people: ["Amy", "Bob"],
+    });
+    expect(parseJSONBackup(toJSON([withDetails]))[0].details).toEqual({
+      app: ["Admin"],
+      people: ["Amy", "Bob"],
+    });
+    const [bad] = parseJSONBackup(
+      JSON.stringify([{ id: "x", title: "X", start: full.start, end: full.end, details: { app: "Admin" } }])
+    );
+    expect(bad.details).toBeUndefined();
+  });
+
   it("generates an id when missing or blank", () => {
     const [a, b] = parseJSONBackup(
       JSON.stringify([

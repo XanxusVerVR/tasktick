@@ -1,4 +1,5 @@
-import type { EditorDraft, Segment, WorkEntry } from "../../types";
+import type { EditorDraft, EntryDetails, Segment, WorkEntry } from "../../types";
+import { cleanDetails } from "../../lib/details";
 import { fromInputDateTime } from "../../lib/time";
 import { cleanLabel } from "../../lib/text";
 
@@ -8,6 +9,7 @@ export type EntryForm = {
   category: string;
   tags: string[];
   note: string;
+  details: EntryDetails;
   /** datetime-local values, GMT+8 */
   startInput: string;
   endInput: string;
@@ -47,6 +49,7 @@ export function buildEntryFromForm(
       category,
       tags: form.tags,
       note: form.note.trim() || undefined,
+      details: cleanDetails(form.details),
       start,
       end,
       updatedAt: now,
@@ -73,6 +76,7 @@ export function buildSegmentEntries(
   if (!category) return { ok: false, error: "Category is required." };
   const title = cleanLabel(form.title);
   const note = form.note.trim() || undefined;
+  const details = cleanDetails(form.details);
   return {
     ok: true,
     entries: segments.map((segment) => ({
@@ -81,6 +85,7 @@ export function buildSegmentEntries(
       category,
       tags: form.tags,
       note,
+      details,
       start: segment.start,
       end: segment.end,
       updatedAt: now,

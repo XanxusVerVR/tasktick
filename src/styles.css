@@ -1023,3 +1023,14 @@ h3 {
 .auth-card {
   padding: 16px;
 }
+
+/* ---------- entry details ---------- */
+
+.detail-chip {
+  font-size: 13px;
+  padding: 7px 12px;
+}
+
+.more-fields {
+  align-self: flex-start;
+}

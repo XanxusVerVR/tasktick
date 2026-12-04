@@ -275,6 +275,7 @@ try {
   check("resume label", await text(".timer-pause"), "Pause");
   await page.locator(".timer-big").click();
   check("stopping asks for a name", await text(".sheet h3"), "What were you working on?");
+  check("stopping offers today's entries to continue", (await texts(".sheet .field > label"))[0], "Continue");
   await page.locator(".sheet .icon-btn").click();
 
   begin("Copy");
@@ -399,6 +400,7 @@ try {
   await settle();
   await page.getByRole("button", { name: "+ Add past entry" }).click();
   check("add sheet opens", await text(".sheet h3"), "What were you working on?");
+  check("add sheet does not offer Continue", (await texts(".sheet .field > label")).includes("Continue"), false);
   const category = page.locator('.sheet select[aria-label="Category"]');
   check("category preselects the most recent use", await category.inputValue(), "Client A");
   await category.selectOption("");

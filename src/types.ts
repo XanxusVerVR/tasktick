@@ -67,6 +67,8 @@ export type EditorDraft = {
    * form's details. `entry.start`/`end` span the first to the last.
    */
   segments?: Segment[];
+  /** Opened by stopping the timer: offers Continue. */
+  fromTimer?: true;
 };
 
 export type SyncState = {

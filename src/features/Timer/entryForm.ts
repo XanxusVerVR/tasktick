@@ -94,3 +94,40 @@ export function buildSegmentEntries(
     })),
   };
 }
+
+/**
+ * Continue `source`: the same work name, category, tags, note and details on
+ * the stopped timer's time, one new entry per active stretch.
+ */
+export function buildContinuedEntries(
+  source: WorkEntry,
+  draft: EditorDraft,
+  now: number = Date.now(),
+  newId: () => string = () => crypto.randomUUID()
+): EntriesFormResult {
+  const spans = draft.segments ?? [{ start: draft.entry.start, end: draft.entry.end }];
+  if (spans.some((span) => span.end <= span.start)) {
+    return { ok: false, error: "End must be after start." };
+  }
+  // Cleaned like a regular save, so imported or older entries copy tidily.
+  const title = cleanLabel(source.title);
+  const category = cleanLabel(source.category ?? "") || undefined;
+  const note = source.note?.trim() || undefined;
+  const details = cleanDetails(source.details);
+  return {
+    ok: true,
+    entries: spans.map((span) => ({
+      id: newId(),
+      title,
+      category,
+      tags: [...source.tags],
+      note,
+      details,
+      start: span.start,
+      end: span.end,
+      updatedAt: now,
+      deleted: false,
+      pending: true,
+    })),
+  };
+}

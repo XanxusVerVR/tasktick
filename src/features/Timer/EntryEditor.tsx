@@ -2,12 +2,14 @@ import { useMemo, useState } from "react";
 import type { EditorDraft, EntryDetails, Settings, WorkEntry } from "../../types";
 import {
   buildCategoryOptions,
+  buildContinueOptions,
   buildDetailProfile,
   buildTagPool,
   buildTitleHistory,
 } from "../../lib/suggestions";
 import {
   AUTO_STOP_HOURS,
+  dayKeyOf,
   fmtDateTime,
   fmtDuration,
   fmtTime,
@@ -20,7 +22,8 @@ import { Sheet } from "../../components/Sheet";
 import { CategorySelect } from "./CategorySelect";
 import { DetailFields } from "./DetailFields";
 import { TitleCombobox } from "./TitleCombobox";
-import { buildEntryFromForm, buildSegmentEntries } from "./entryForm";
+import { durationMs } from "../../lib/entries";
+import { buildContinuedEntries, buildEntryFromForm, buildSegmentEntries } from "./entryForm";
 
 type Props = {
   draft: EditorDraft;
@@ -48,6 +51,11 @@ export function EntryEditor({
   const categoryOptions = useMemo(
     () => buildCategoryOptions(entries, settings.categoryOptions),
     [entries, settings.categoryOptions]
+  );
+
+  const continueOptions = useMemo(
+    () => (draft.fromTimer ? buildContinueOptions(entries, dayKeyOf(initial.start)) : []),
+    [draft.fromTimer, entries, initial.start]
   );
 
   const [title, setTitle] = useState(initial.title);
@@ -83,6 +91,8 @@ export function EntryEditor({
   const [startInput, setStartInput] = useState(toInputDateTime(initial.start));
   const [endInput, setEndInput] = useState(toInputDateTime(initial.end));
   const [error, setError] = useState("");
+  // Shown beside the Continue row, since a tap there never reaches Save.
+  const [continueError, setContinueError] = useState("");
 
   const toggleTag = (tag: string) => {
     setTags((current) =>
@@ -97,6 +107,24 @@ export function EntryEditor({
   };
 
   const segments = draft.segments;
+
+  const continueFrom = (source: WorkEntry) => {
+    // A single stretch uses the times as edited in the form; paused stretches
+    // have no time inputs and keep their real times.
+    let timed = draft;
+    if (!segments) {
+      const start = fromInputDateTime(startInput);
+      const end = fromInputDateTime(endInput);
+      if (start === null || end === null) {
+        setContinueError("Start and end times are required.");
+        return;
+      }
+      timed = { ...draft, entry: { ...draft.entry, start, end } };
+    }
+    const result = buildContinuedEntries(source, timed);
+    if (result.ok) onSaveMany(result.entries);
+    else setContinueError(result.error);
+  };
 
   const handleSave = () => {
     if (segments) {
@@ -132,6 +160,27 @@ export function EntryEditor({
       {draft.autoStopped === "paused" && (
         <div className="hint">
           Timer auto-stopped after being paused for {AUTO_STOP_HOURS} hours. Only the time before the pause is kept.
+        </div>
+      )}
+
+      {continueOptions.length > 0 && (
+        <div className="field">
+          <label>Continue</label>
+          <div className="chips">
+            {continueOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="chip"
+                onClick={() => continueFrom(option)}
+              >
+                {[option.title.trim(), option.category?.trim(), fmtDuration(durationMs(option))]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </button>
+            ))}
+          </div>
+          {continueError && <div className="error">{continueError}</div>}
         </div>
       )}
 

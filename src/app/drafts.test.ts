@@ -106,3 +106,22 @@ describe("autoStopDraft", () => {
     });
   });
 });
+
+describe("fromTimer", () => {
+  const T = 1_000_000;
+
+  it("marks every draft made by stopping the timer", () => {
+    const drafts = [
+      stopDraft({ startedAt: T, segments: [], resumedAt: T }, T + HOUR),
+      stopDraft({ startedAt: T, segments: [{ start: T, end: T + HOUR }], resumedAt: T + 2 * HOUR }, T + 3 * HOUR),
+      stopDraft({ startedAt: T, segments: [], resumedAt: null }, T + HOUR),
+      autoStopDraft({ startedAt: T, segments: [], resumedAt: T }, T + AUTO_STOP_MS),
+      autoStopDraft({ startedAt: T, segments: [{ start: T, end: T + HOUR }], resumedAt: null }, T + HOUR + AUTO_STOP_MS),
+    ];
+    for (const draft of drafts) expect(draft?.fromTimer).toBe(true);
+  });
+
+  it("leaves Add past entry unmarked", () => {
+    expect(pastEntryDraft(10 * HOUR).fromTimer).toBeUndefined();
+  });
+});

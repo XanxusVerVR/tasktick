@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EntryEditor } from "./EntryEditor";
-import { DEFAULT_SETTINGS, type EditorDraft, type Settings } from "../../types";
-import { newEntryDraft } from "../../app/drafts";
+import { DEFAULT_SETTINGS, type EditorDraft, type Settings, type WorkEntry } from "../../types";
+import { newEntryDraft, segmentsDraft } from "../../app/drafts";
 import { fromGmt8 } from "../../lib/time";
 import { makeEntry } from "../../test/fixtures";
 
@@ -19,7 +19,8 @@ const history = [
 
 function setup(
   draft: EditorDraft = newEntryDraft(start, end),
-  settings: Settings = { ...DEFAULT_SETTINGS, categoryName: "Client", categoryOptions: ["Client A", "Internal"] }
+  settings: Settings = { ...DEFAULT_SETTINGS, categoryName: "Client", categoryOptions: ["Client A", "Internal"] },
+  entries: WorkEntry[] = history
 ) {
   const onSave = vi.fn();
   const onSaveMany = vi.fn();
@@ -28,7 +29,7 @@ function setup(
   render(
     <EntryEditor
       draft={draft}
-      entries={history}
+      entries={entries}
       settings={settings}
       onSave={onSave}
       onSaveMany={onSaveMany}
@@ -417,5 +418,92 @@ describe("EntryEditor: details", () => {
     expect(value("App", "Admin").getAttribute("aria-pressed")).toBe("false");
     save();
     expect(saved().details).toEqual({ location: ["Home"] });
+  });
+});
+
+describe("EntryEditor: continue", () => {
+  const settings = { ...DEFAULT_SETTINGS, categoryOptions: ["Client A"] };
+  const today = [
+    ...history,
+    makeEntry({
+      title: "Deck design",
+      category: "Client A",
+      tags: ["deck"],
+      note: "v2",
+      start: fromGmt8(2026, 12, 3, 7),
+      end: fromGmt8(2026, 12, 3, 8),
+    }),
+    makeEntry({ title: "", category: "Research", start: fromGmt8(2026, 12, 3, 8), end: fromGmt8(2026, 12, 3, 8, 20) }),
+  ];
+  const timerDraft = (): EditorDraft => ({ ...newEntryDraft(start, end), fromTimer: true });
+
+  it("offers today's entries after stopping the timer", () => {
+    setup(timerDraft(), settings, today);
+    expect(screen.getByText("Continue")).toBeTruthy();
+    expect(chip("Deck design · Client A · 1h 00m")).toBeTruthy();
+    expect(chip("Research · 20m")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Planning/ })).toBeNull();
+  });
+
+  it("saves the stopped time with the tapped entry's info in one tap", () => {
+    const { onSave, onSaveMany } = setup(timerDraft(), settings, today);
+    fireEvent.click(chip("Deck design · Client A · 1h 00m"));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onSaveMany).toHaveBeenCalledTimes(1);
+    const saved = onSaveMany.mock.calls[0][0];
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      title: "Deck design",
+      category: "Client A",
+      tags: ["deck"],
+      note: "v2",
+      start,
+      end,
+      pending: true,
+    });
+  });
+
+  it("saves one entry per stretch of a paused timer", () => {
+    const segments = [
+      { start, end: start + 600e3 },
+      { start: end - 600e3, end },
+    ];
+    const { onSaveMany } = setup(segmentsDraft(segments), settings, today);
+    fireEvent.click(chip("Research · 20m"));
+    const saved = onSaveMany.mock.calls[0][0];
+    expect(saved.map((e: WorkEntry) => [e.start, e.end, e.category])).toEqual([
+      [start, start + 600e3, "Research"],
+      [end - 600e3, end, "Research"],
+    ]);
+  });
+
+  it("uses start and end times edited before tapping", () => {
+    const { onSaveMany } = setup(timerDraft(), settings, today);
+    const [, endInput] = document.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+    fireEvent.change(endInput, { target: { value: "2026-12-03T10:00:00" } });
+    fireEvent.click(chip("Research · 20m"));
+    expect(onSaveMany.mock.calls[0][0][0]).toMatchObject({ start, end: fromGmt8(2026, 12, 3, 10) });
+  });
+
+  it("refuses edited times that end before they start", () => {
+    const { onSaveMany } = setup(timerDraft(), settings, today);
+    const [, endInput] = document.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+    fireEvent.change(endInput, { target: { value: "2026-12-03T08:00:00" } });
+    fireEvent.click(chip("Research · 20m"));
+    expect(onSaveMany).not.toHaveBeenCalled();
+    const row = screen.getByText("Continue").closest(".field");
+    expect(row?.querySelector(".error")?.textContent).toBe("End must be after start.");
+    expect(document.querySelectorAll(".error")).toHaveLength(1);
+  });
+
+  it("is not offered for Add past entry, editing, or a day with no entries", () => {
+    setup(newEntryDraft(start, end), settings, today);
+    expect(screen.queryByText("Continue")).toBeNull();
+    cleanup();
+    setup({ mode: "edit", entry: today[3] }, settings, today);
+    expect(screen.queryByText("Continue")).toBeNull();
+    cleanup();
+    setup(timerDraft(), settings, history);
+    expect(screen.queryByText("Continue")).toBeNull();
   });
 });

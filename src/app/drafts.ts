@@ -23,7 +23,8 @@ export function pastEntryDraft(now: number): EditorDraft {
  */
 export function segmentsDraft(segments: Segment[], autoStopped?: AutoStop): EditorDraft {
   const draft = newEntryDraft(segments[0].start, segments[segments.length - 1].end, autoStopped);
-  return segments.length > 1 ? { ...draft, segments } : draft;
+  const fromTimer = { ...draft, fromTimer: true as const };
+  return segments.length > 1 ? { ...fromTimer, segments } : fromTimer;
 }
 
 /** The first `limitMs` of active time, cutting the stretch that crosses it. */
@@ -43,7 +44,9 @@ export function capSegments(segments: Segment[], limitMs: number): Segment[] {
 export function stopDraft(running: Running, now: number): EditorDraft {
   const segments = runningSegments(running, now);
   // No active time at all (paused straight away): offer the bare range.
-  if (segments.length === 0) return newEntryDraft(running.startedAt, pausedSince(running) ?? now);
+  if (segments.length === 0) {
+    return { ...newEntryDraft(running.startedAt, pausedSince(running) ?? now), fromTimer: true };
+  }
   return segmentsDraft(segments);
 }
 

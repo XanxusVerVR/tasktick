@@ -43,6 +43,7 @@ describe("useTimer", () => {
     expect(stored()).toBeNull();
     expect(openEditor).toHaveBeenCalledWith({
       mode: "new",
+      fromTimer: true,
       entry: expect.objectContaining({ start: T0, end: T0 + 25 * 60_000, id: "" }),
     });
   });

@@ -491,7 +491,9 @@ describe("EntryEditor: continue", () => {
     fireEvent.change(endInput, { target: { value: "2026-12-03T08:00:00" } });
     fireEvent.click(chip("Research · 20m"));
     expect(onSaveMany).not.toHaveBeenCalled();
-    expect(error()).toBe("End must be after start.");
+    const row = screen.getByText("Continue").closest(".field");
+    expect(row?.querySelector(".error")?.textContent).toBe("End must be after start.");
+    expect(document.querySelectorAll(".error")).toHaveLength(1);
   });
 
   it("is not offered for Add past entry, editing, or a day with no entries", () => {

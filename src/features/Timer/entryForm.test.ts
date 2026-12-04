@@ -182,6 +182,22 @@ describe("buildContinuedEntries", () => {
     for (const x of result.entries) expect(x).toMatchObject({ title: "Deck", category: "Client A", note: "v2" });
   });
 
+  it("cleans the copied info like a regular save", () => {
+    const messy = {
+      ...source,
+      title: "  Deck   v2 ",
+      category: " Client  A ",
+      note: "   ",
+      details: { client: [" ACME ", "acme"], people: [] },
+    };
+    const result = buildContinuedEntries(messy, newEntryDraft(s, e), 5, ids());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entries[0]).toMatchObject({ title: "Deck v2", category: "Client A", details: { client: ["ACME"] } });
+    expect(result.entries[0].note).toBeUndefined();
+    expect(result.entries[0].details).not.toBe(messy.details);
+  });
+
   it("keeps a blank work name blank", () => {
     const result = buildContinuedEntries({ ...source, title: "" }, newEntryDraft(s, e), 5, ids());
     expect(result.ok && result.entries[0].title).toBe("");

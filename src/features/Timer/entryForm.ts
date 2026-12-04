@@ -109,15 +109,20 @@ export function buildContinuedEntries(
   if (spans.some((span) => span.end <= span.start)) {
     return { ok: false, error: "End must be after start." };
   }
+  // Cleaned like a regular save, so imported or older entries copy tidily.
+  const title = cleanLabel(source.title);
+  const category = cleanLabel(source.category ?? "") || undefined;
+  const note = source.note?.trim() || undefined;
+  const details = cleanDetails(source.details);
   return {
     ok: true,
     entries: spans.map((span) => ({
       id: newId(),
-      title: source.title,
-      category: source.category,
+      title,
+      category,
       tags: [...source.tags],
-      note: source.note,
-      details: source.details,
+      note,
+      details,
       start: span.start,
       end: span.end,
       updatedAt: now,

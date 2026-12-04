@@ -91,6 +91,8 @@ export function EntryEditor({
   const [startInput, setStartInput] = useState(toInputDateTime(initial.start));
   const [endInput, setEndInput] = useState(toInputDateTime(initial.end));
   const [error, setError] = useState("");
+  // Shown beside the Continue row, since a tap there never reaches Save.
+  const [continueError, setContinueError] = useState("");
 
   const toggleTag = (tag: string) => {
     setTags((current) =>
@@ -114,14 +116,14 @@ export function EntryEditor({
       const start = fromInputDateTime(startInput);
       const end = fromInputDateTime(endInput);
       if (start === null || end === null) {
-        setError("Start and end times are required.");
+        setContinueError("Start and end times are required.");
         return;
       }
       timed = { ...draft, entry: { ...draft.entry, start, end } };
     }
     const result = buildContinuedEntries(source, timed);
     if (result.ok) onSaveMany(result.entries);
-    else setError(result.error);
+    else setContinueError(result.error);
   };
 
   const handleSave = () => {
@@ -178,6 +180,7 @@ export function EntryEditor({
               </button>
             ))}
           </div>
+          {continueError && <div className="error">{continueError}</div>}
         </div>
       )}
 

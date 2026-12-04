@@ -1,5 +1,6 @@
 import { DETAIL_FIELDS, type DetailKey, type EntryDetails, type WorkEntry } from "../types";
-import { DAY_MS } from "./time";
+import { DAY_MS, dayKeyOf } from "./time";
+import { byStartDesc } from "./entries";
 import { normKey } from "./text";
 
 export type TitleSuggestion = {
@@ -204,4 +205,21 @@ export function buildDetailProfile(
   }
 
   return { shown, last: recent[0]?.details ?? {}, options };
+}
+
+/**
+ * Entries to continue from on `dayKey` (GMT+8): one per work name and
+ * category, the latest of each, newest first. Deleted and category-less
+ * entries are left out, since every new entry needs a category.
+ */
+export function buildContinueOptions(entries: WorkEntry[], dayKey: string): WorkEntry[] {
+  const latest = new Map<string, WorkEntry>();
+  for (const entry of entries) {
+    const category = normKey(entry.category);
+    if (entry.deleted || !category || dayKeyOf(entry.start) !== dayKey) continue;
+    const key = `${normKey(entry.title)}\u0000${category}`;
+    const seen = latest.get(key);
+    if (!seen || entry.start > seen.start) latest.set(key, entry);
+  }
+  return [...latest.values()].sort(byStartDesc);
 }

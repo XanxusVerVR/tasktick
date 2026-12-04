@@ -94,3 +94,35 @@ export function buildSegmentEntries(
     })),
   };
 }
+
+/**
+ * Continue `source`: the same work name, category, tags, note and details on
+ * the stopped timer's time, one new entry per active stretch.
+ */
+export function buildContinuedEntries(
+  source: WorkEntry,
+  draft: EditorDraft,
+  now: number = Date.now(),
+  newId: () => string = () => crypto.randomUUID()
+): EntriesFormResult {
+  const spans = draft.segments ?? [{ start: draft.entry.start, end: draft.entry.end }];
+  if (spans.some((span) => span.end <= span.start)) {
+    return { ok: false, error: "End must be after start." };
+  }
+  return {
+    ok: true,
+    entries: spans.map((span) => ({
+      id: newId(),
+      title: source.title,
+      category: source.category,
+      tags: [...source.tags],
+      note: source.note,
+      details: source.details,
+      start: span.start,
+      end: span.end,
+      updatedAt: now,
+      deleted: false,
+      pending: true,
+    })),
+  };
+}

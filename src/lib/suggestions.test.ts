@@ -4,11 +4,12 @@ import {
   buildCategoryOptions,
   buildDetailProfile,
   buildTagPool,
+  buildContinueOptions,
   buildTitleHistory,
   filterSuggestions,
   type TitleSuggestion,
 } from "./suggestions";
-import { DAY_MS, fromGmt8 } from "./time";
+import { DAY_MS, dayKeyOf, fromGmt8 } from "./time";
 import { makeEntry } from "../test/fixtures";
 import type { WorkEntry } from "../types";
 
@@ -239,5 +240,42 @@ describe("buildDetailProfile", () => {
       expect(profile.last).toEqual({});
       expect(profile.options.client).toEqual(["Acme"]);
     }
+  });
+});
+
+describe("buildContinueOptions", () => {
+  const day = dayKeyOf(fromGmt8(2026, 12, 3, 9));
+  const at = (h: number, mi = 0) => fromGmt8(2026, 12, 3, h, mi);
+
+  it("keeps the latest entry per work name and category, newest first", () => {
+    const latest = makeEntry({ id: "late", title: "Deck", category: "Client A", start: at(11) });
+    const options = buildContinueOptions(
+      [
+        makeEntry({ id: "early", title: "Deck", category: "Client A", start: at(9) }),
+        latest,
+        makeEntry({ id: "mid", title: " deck ", category: "client a", start: at(10) }),
+        makeEntry({ id: "other", title: "Deck", category: "Internal", start: at(8) }),
+        makeEntry({ id: "blank", title: "", category: "Research", start: at(12) }),
+      ],
+      day
+    );
+    expect(options.map((e) => e.id)).toEqual(["blank", "late", "other"]);
+  });
+
+  it("skips deleted, category-less and other-day entries", () => {
+    const options = buildContinueOptions(
+      [
+        makeEntry({ title: "Gone", category: "A", start: at(9), deleted: true }),
+        makeEntry({ title: "Legacy", start: at(9) }),
+        makeEntry({ title: "Blank", category: "  ", start: at(9) }),
+        makeEntry({ title: "Late night", category: "A", start: fromGmt8(2026, 12, 2, 23, 30) }),
+      ],
+      day
+    );
+    expect(options).toEqual([]);
+  });
+
+  it("is empty with no entries", () => {
+    expect(buildContinueOptions([], day)).toEqual([]);
   });
 });

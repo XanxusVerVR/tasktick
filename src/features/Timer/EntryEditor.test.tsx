@@ -477,6 +477,23 @@ describe("EntryEditor: continue", () => {
     ]);
   });
 
+  it("uses start and end times edited before tapping", () => {
+    const { onSaveMany } = setup(timerDraft(), settings, today);
+    const [, endInput] = document.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+    fireEvent.change(endInput, { target: { value: "2026-12-03T10:00:00" } });
+    fireEvent.click(chip("Research · 20m"));
+    expect(onSaveMany.mock.calls[0][0][0]).toMatchObject({ start, end: fromGmt8(2026, 12, 3, 10) });
+  });
+
+  it("refuses edited times that end before they start", () => {
+    const { onSaveMany } = setup(timerDraft(), settings, today);
+    const [, endInput] = document.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
+    fireEvent.change(endInput, { target: { value: "2026-12-03T08:00:00" } });
+    fireEvent.click(chip("Research · 20m"));
+    expect(onSaveMany).not.toHaveBeenCalled();
+    expect(error()).toBe("End must be after start.");
+  });
+
   it("is not offered for Add past entry, editing, or a day with no entries", () => {
     setup(newEntryDraft(start, end), settings, today);
     expect(screen.queryByText("Continue")).toBeNull();

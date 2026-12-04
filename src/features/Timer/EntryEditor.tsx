@@ -107,7 +107,19 @@ export function EntryEditor({
   const segments = draft.segments;
 
   const continueFrom = (source: WorkEntry) => {
-    const result = buildContinuedEntries(source, draft);
+    // A single stretch uses the times as edited in the form; paused stretches
+    // have no time inputs and keep their real times.
+    let timed = draft;
+    if (!segments) {
+      const start = fromInputDateTime(startInput);
+      const end = fromInputDateTime(endInput);
+      if (start === null || end === null) {
+        setError("Start and end times are required.");
+        return;
+      }
+      timed = { ...draft, entry: { ...draft.entry, start, end } };
+    }
+    const result = buildContinuedEntries(source, timed);
     if (result.ok) onSaveMany(result.entries);
     else setError(result.error);
   };

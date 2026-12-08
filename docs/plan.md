@@ -269,16 +269,16 @@ await navigator.share({ title: "本週工作時間摘要", text: summaryText });
 Weekly summary (2026-11-24 – 2026-11-30)
 Total: 38h 20m (42 entries)
 
-1. Deck design · Client A       12h 05m (8 entries)
-2. Requirements interview · Internal  9h 40m (6 entries)
-3. Internal meetings · Internal  7h 15m (11 entries)
-4. Development · Project B       6h 30m (9 entries)
-5. Admin tasks · Internal        2h 50m (8 entries)
+1. Consulting | Deck design | 12h 05m | 8 entries
+2. Internal | Requirements interview | 9h 40m | 6 entries
+3. Internal | Internal meetings | 7h 15m | 11 entries
+4. Project B | Development | 6h 30m | 9 entries
+5. Internal | Admin tasks | 2h 50m | 8 entries
 ```
 
-若勾 `Include tags`，每列末尾多一段：
+若勾 `Include tags`，名稱後多一欄：
 ```
-1. Deck design · Client A [client, deck]  12h 05m (8 entries)
+1. Consulting | Deck design | client, deck | 12h 05m | 8 entries
 ```
 
 ### 摘要怎麼整理（演算法）
@@ -298,12 +298,12 @@ Total: 38h 20m (42 entries)
 4. **加總**：每組 `sum(end - start)`（用毫秒精算），並算筆數；全部相加得 `Total`。
 5. **排序**：依每組總時長**由高到低**。
 6. **輸出**：列前 10 名；第 11 名以後合併成 `Other` 並加總（若勾「Include notes」則改列完整明細）。
-   - 每列格式：`名稱 · 分類  時長 (筆數)`；沒分類則只寫名稱
-   - 若勾 `Include tags`：`名稱 · 分類 [tag1, tag2]  時長 (筆數)`
-   - 開關 ON（以分類分組）時，列本身是分類名稱，展開後才顯示各工作名稱
+   - 每列格式：`分類 | 名稱 | 時長 | 筆數`；沒分類寫 `No category`，沒名稱寫 `-`
+   - 若勾 `Include tags`：`分類 | 名稱 | tag1, tag2 | 時長 | 筆數`；沒標籤寫 `-`
+   - 開關 ON（以分類分組）時，列本身是分類名稱，格式為 `分類  時長 (筆數)`，展開後才顯示各工作名稱
 7. **時間格式**：`Xh YYm`（未滿 1 小時只顯示 `Ym`）；總計也用同格式。顯示時以「四捨五入到分鐘」為準，但**總計從原始毫秒算**，避免逐項四捨五入造成總和偏差。
 8. **附備註（選用）**：勾選後在摘要末尾加 `Notes:` 區塊，逐筆列
-   `2026-12-02 09:30:00–10:12:00 · Deck design · <備註>`；不勾則完全不出現。
+   `2026-12-02 09:30:00–10:12:00 | Consulting | Deck design | <備註>`；不勾則完全不出現。
 9. **空期間**：顯示 `No records for this period.`，不產生排序清單。
 10. **標題**：`Daily / Weekly / Monthly / 90-day summary (起 – 迄)`，讓主管一看就知道範圍；不顯示 GMT+8。
     - 90 天例：`90-day summary (2026-09-04 – 2026-12-02)`
@@ -388,7 +388,7 @@ Total: 38h 20m (42 entries)
 - 一鍵開始／結束、名稱快選、**打字即時建議（Combobox）**、單一選填分類
 - 今天／歷史／日／週／月／90 天摘要（排序、複製、分享），**可切換到昨天／上週／上月／前 90 天**
 - 分組合併：預設「名稱＋分類」；`Merge by category` 開關；群組可展開／收合
-- 摘要每列顯示分類（例：`Deck design · Client A  12h 05m`）
+- 摘要每列顯示分類（例：`Consulting | Deck design | 12h 05m | 8 entries`）
 - **圖表：圓餅圖（項目占比）＋長條圖（每日趨勢；90 天為每週趨勢；皆含橘色趨勢線）＋工作項目排行（橫向長條）**
 - 恢復計時、補登、編輯
 - **備註：記錄時輸入、事後補寫／修改**

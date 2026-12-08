@@ -52,15 +52,15 @@
 - `pastEntryDraft(now).fromTimer` is `undefined`.
 
 `src/lib/suggestions.test.ts`, `describe("buildContinueOptions")`, day `"2026-12-03"` (use `dayKeyOf(fromGmt8(2026, 12, 3, 9))`):
-- keeps one per title+category, the latest: two `"Deck"/"Client A"` at 09:00 and 11:00 plus `" deck "/"client a"` at 10:00 → one result, the 11:00 entry.
+- keeps one per title+category, the latest: two `"Deck"/"Consulting"` at 09:00 and 11:00 plus `" deck "/"consulting"` at 10:00 → one result, the 11:00 entry.
 - different category, same title → two results.
 - blank title `""`/`"Research"` → included.
 - excludes `deleted: true`, entries with no/blank `category`, and an entry at `fromGmt8(2026, 12, 2, 23, 30)`.
 - ordered newest-first by `start`.
 - empty input → `[]`.
 
-`src/features/Timer/entryForm.test.ts`, `describe("buildContinuedEntries")`, source `makeEntry({ id: "src", title: "Deck", category: "Client A", tags: ["deck"], note: "v2", details: { client: ["ACME"] } })`, `now = 5`, `newId` returning `"n1"`, `"n2"`, … :
-- plain draft `newEntryDraft(s, e)` → `ok: true`, one entry equal to `{ id: "n1", title: "Deck", category: "Client A", tags: ["deck"], note: "v2", details: { client: ["ACME"] }, start: s, end: e, updatedAt: 5, deleted: false, pending: true }` (`toEqual`).
+`src/features/Timer/entryForm.test.ts`, `describe("buildContinuedEntries")`, source `makeEntry({ id: "src", title: "Deck", category: "Consulting", tags: ["deck"], note: "v2", details: { client: ["ACME"] } })`, `now = 5`, `newId` returning `"n1"`, `"n2"`, … :
+- plain draft `newEntryDraft(s, e)` → `ok: true`, one entry equal to `{ id: "n1", title: "Deck", category: "Consulting", tags: ["deck"], note: "v2", details: { client: ["ACME"] }, start: s, end: e, updatedAt: 5, deleted: false, pending: true }` (`toEqual`).
 - `segmentsDraft([{start:a,end:b},{start:c,end:d}])` → two entries with ids `n1`,`n2`, spans `a–b` and `c–d`, same copied fields.
 - source with `title: ""` → entry `title: ""`.
 - draft with `end <= start` and no segments → `{ ok: false, error: "End must be after start." }`.
@@ -103,10 +103,10 @@ git commit -m "feat: pick today's entries to continue and copy them onto stopped
 
 - [ ] **Step 1: Write failing tests** (`describe("EntryEditor: continue")`; extend `setup` to accept an `entries` override, default `history`)
 
-Today entries: `makeEntry({ title: "Deck design", category: "Client A", tags: ["deck"], note: "v2", start: fromGmt8(2026,12,3,7), end: fromGmt8(2026,12,3,8) })` and `makeEntry({ title: "", category: "Research", start: fromGmt8(2026,12,3,8), end: fromGmt8(2026,12,3,8,20) })`, plus the existing older `history`.
+Today entries: `makeEntry({ title: "Deck design", category: "Consulting", tags: ["deck"], note: "v2", start: fromGmt8(2026,12,3,7), end: fromGmt8(2026,12,3,8) })` and `makeEntry({ title: "", category: "Research", start: fromGmt8(2026,12,3,8), end: fromGmt8(2026,12,3,8,20) })`, plus the existing older `history`.
 
-- timer draft `{ ...newEntryDraft(start, end), fromTimer: true }`: text `Continue` is shown; buttons named `"Deck design · Client A · 1h"` and `"Research · 20m"` exist; no button for older-day entries (`"Planning"`-labelled chip absent). (Match exact `fmtDuration` output; adjust strings to what `fmtDuration` returns if they differ.)
-- clicking `"Deck design · Client A · 1h"` calls `onSaveMany` once with one entry matching `{ title: "Deck design", category: "Client A", tags: ["deck"], note: "v2", start, end, pending: true }`; `onSave` not called.
+- timer draft `{ ...newEntryDraft(start, end), fromTimer: true }`: text `Continue` is shown; buttons named `"Deck design · Consulting · 1h"` and `"Research · 20m"` exist; no button for older-day entries (`"Planning"`-labelled chip absent). (Match exact `fmtDuration` output; adjust strings to what `fmtDuration` returns if they differ.)
+- clicking `"Deck design · Consulting · 1h"` calls `onSaveMany` once with one entry matching `{ title: "Deck design", category: "Consulting", tags: ["deck"], note: "v2", start, end, pending: true }`; `onSave` not called.
 - timer draft with `segments` (two) → click → `onSaveMany` gets two entries with the segment spans.
 - `newEntryDraft(start, end)` without `fromTimer` (Add past entry) → `queryByText("Continue")` is null.
 - `{ mode: "edit", entry: … }` → no Continue.

@@ -3,7 +3,7 @@ import { CHART_PALETTE, colorForLabel, colorsForLabels } from "./chartColors";
 
 describe("colorForLabel", () => {
   it("always gives the same label the same palette colour", () => {
-    for (const label of ["Docs", "Client A", "", "很長的工作名稱 · 專案"]) {
+    for (const label of ["Docs", "Consulting", "", "很長的工作名稱 · 專案"]) {
       expect(colorForLabel(label)).toBe(colorForLabel(label));
       expect(CHART_PALETTE).toContain(colorForLabel(label));
     }
@@ -24,9 +24,9 @@ describe("colorsForLabels", () => {
   });
 
   it("keeps each label's colour when it does not collide", () => {
-    const colors = colorsForLabels(["Docs", "Client A", "Internal"]);
+    const colors = colorsForLabels(["Docs", "Consulting", "Internal"]);
     expect(colors[0]).toBe(colorForLabel("Docs"));
-    expect(colors[1]).toBe(colorForLabel("Client A"));
+    expect(colors[1]).toBe(colorForLabel("Consulting"));
     expect(colors[2]).toBe(colorForLabel("Internal"));
   });
 

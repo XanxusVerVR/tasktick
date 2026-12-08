@@ -11,7 +11,7 @@ import { makeEntry } from "../test/fixtures";
 const entry = makeEntry({
   id: "a",
   title: "Deck design",
-  category: "Client A",
+  category: "Consulting",
   tags: ["one", "two", "three", "four", "five"],
   start: fromGmt8(2026, 12, 3, 9),
   end: fromGmt8(2026, 12, 3, 10, 30),
@@ -22,7 +22,7 @@ describe("EntryRow", () => {
   it("shows title, time range, category, duration, first three tags and a note marker", () => {
     render(<EntryRow entry={entry} onClick={() => {}} />);
     const row = screen.getByRole("button");
-    expect(row).toHaveProperty("textContent", "Client A09:00:00–10:30:00 · Deck designonetwothree+21h 30m📝");
+    expect(row).toHaveProperty("textContent", "Consulting09:00:00–10:30:00 · Deck designonetwothree+21h 30m📝");
   });
 
   it("calls onClick with the entry", () => {
@@ -47,7 +47,7 @@ describe("EntryRow", () => {
 
   it("compact with a date: no tags or note marker", () => {
     const { container } = render(<EntryRow entry={entry} showDate compact />);
-    expect(container.textContent).toBe("Client A2026-12-03 09:00:00–10:30:00 · Deck design1h 30m");
+    expect(container.textContent).toBe("Consulting2026-12-03 09:00:00–10:30:00 · Deck design1h 30m");
   });
 
   it("omits the category, tag chips and note marker when absent", () => {

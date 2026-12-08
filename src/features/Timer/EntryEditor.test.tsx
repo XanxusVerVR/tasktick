@@ -12,14 +12,14 @@ const start = fromGmt8(2026, 12, 3, 9);
 const end = fromGmt8(2026, 12, 3, 10, 30);
 
 const history = [
-  makeEntry({ title: "Deck design", category: "Client A", tags: ["deck", "client"], start: start - 86400e3 }),
-  makeEntry({ title: "Deck design", category: "Client A", tags: ["deck"], start: start - 2 * 86400e3 }),
+  makeEntry({ title: "Deck design", category: "Consulting", tags: ["deck", "client"], start: start - 86400e3 }),
+  makeEntry({ title: "Deck design", category: "Consulting", tags: ["deck"], start: start - 2 * 86400e3 }),
   makeEntry({ title: "Planning", tags: ["ops"], start: start - 3 * 86400e3 }),
 ];
 
 function setup(
   draft: EditorDraft = newEntryDraft(start, end),
-  settings: Settings = { ...DEFAULT_SETTINGS, categoryName: "Client", categoryOptions: ["Client A", "Internal"] },
+  settings: Settings = { ...DEFAULT_SETTINGS, categoryName: "Client", categoryOptions: ["Consulting", "Internal"] },
   entries: WorkEntry[] = history
 ) {
   const onSave = vi.fn();
@@ -73,7 +73,7 @@ describe("EntryEditor: new entry", () => {
     ["blank", "   "],
     ["missing", null as unknown as string],
   ])("names the category field 'Category' when the custom name is %s", (_, categoryName) => {
-    setup(newEntryDraft(start, end), { ...DEFAULT_SETTINGS, categoryName, categoryOptions: ["Client A"] });
+    setup(newEntryDraft(start, end), { ...DEFAULT_SETTINGS, categoryName, categoryOptions: ["Consulting"] });
     expect(screen.getByText("Category (required)")).toBeTruthy();
   });
 
@@ -81,11 +81,11 @@ describe("EntryEditor: new entry", () => {
     const { category } = setup();
     expect([...category().options].map((option) => option.textContent)).toEqual([
       "Select category",
-      "Client A",
+      "Consulting",
       "Internal",
       "New category…",
     ]);
-    expect(category().value).toBe("Client A");
+    expect(category().value).toBe("Consulting");
   });
 
   it("adds a new category from the dropdown", () => {
@@ -96,12 +96,12 @@ describe("EntryEditor: new entry", () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(error()).toBe("Category is required.");
 
-    fireEvent.change(field("New category"), { target: { value: "  Client   B " } });
+    fireEvent.change(field("New category"), { target: { value: "  Customer   Support " } });
     fireEvent.keyDown(field("New category"), { key: "Enter" });
-    expect(category().value).toBe("Client B");
+    expect(category().value).toBe("Customer Support");
     expect(screen.queryByPlaceholderText("New category")).toBeNull();
     save();
-    expect(onSave.mock.calls[0][0]).toMatchObject({ category: "Client B" });
+    expect(onSave.mock.calls[0][0]).toMatchObject({ category: "Customer Support" });
   });
 
   it("reuses an existing spelling when the new category is already listed", () => {
@@ -160,7 +160,7 @@ describe("EntryEditor: new entry", () => {
     const { field, save, onSave } = setup();
     fireEvent.change(field("Work name"), { target: { value: "   " } });
     save();
-    expect(onSave.mock.calls[0][0]).toMatchObject({ title: "", category: "Client A" });
+    expect(onSave.mock.calls[0][0]).toMatchObject({ title: "", category: "Consulting" });
   });
 
   it("picking a suggestion fills in its last category", () => {
@@ -168,7 +168,7 @@ describe("EntryEditor: new entry", () => {
     fireEvent.change(field("Work name"), { target: { value: "deck" } });
     fireEvent.click(document.querySelector(".suggest-row") as HTMLElement);
     expect(field("Work name").value).toBe("Deck design");
-    expect(category().value).toBe("Client A");
+    expect(category().value).toBe("Consulting");
   });
 
   it("refuses to save without a category", () => {
@@ -246,7 +246,7 @@ describe("EntryEditor: new entry", () => {
       [start, end],
       [later.start, later.end],
     ]);
-    expect(saved[0]).toMatchObject({ title: "Docs", category: "Client A", pending: true });
+    expect(saved[0]).toMatchObject({ title: "Docs", category: "Consulting", pending: true });
   });
 
   it("explains a timer auto-stopped while paused", () => {
@@ -422,12 +422,12 @@ describe("EntryEditor: details", () => {
 });
 
 describe("EntryEditor: continue", () => {
-  const settings = { ...DEFAULT_SETTINGS, categoryOptions: ["Client A"] };
+  const settings = { ...DEFAULT_SETTINGS, categoryOptions: ["Consulting"] };
   const today = [
     ...history,
     makeEntry({
       title: "Deck design",
-      category: "Client A",
+      category: "Consulting",
       tags: ["deck"],
       note: "v2",
       start: fromGmt8(2026, 12, 3, 7),
@@ -440,21 +440,21 @@ describe("EntryEditor: continue", () => {
   it("offers today's entries after stopping the timer", () => {
     setup(timerDraft(), settings, today);
     expect(screen.getByText("Continue")).toBeTruthy();
-    expect(chip("Deck design · Client A · 1h 00m")).toBeTruthy();
+    expect(chip("Deck design · Consulting · 1h 00m")).toBeTruthy();
     expect(chip("Research · 20m")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Planning/ })).toBeNull();
   });
 
   it("saves the stopped time with the tapped entry's info in one tap", () => {
     const { onSave, onSaveMany } = setup(timerDraft(), settings, today);
-    fireEvent.click(chip("Deck design · Client A · 1h 00m"));
+    fireEvent.click(chip("Deck design · Consulting · 1h 00m"));
     expect(onSave).not.toHaveBeenCalled();
     expect(onSaveMany).toHaveBeenCalledTimes(1);
     const saved = onSaveMany.mock.calls[0][0];
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({
       title: "Deck design",
-      category: "Client A",
+      category: "Consulting",
       tags: ["deck"],
       note: "v2",
       start,

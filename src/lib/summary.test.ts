@@ -26,8 +26,8 @@ describe("groupEntries by item", () => {
       false
     );
     expect(rows.map((r) => [r.label, r.ms, r.count])).toEqual([
-      ["Review", 2 * HOUR, 1],
-      ["Write docs · Proj", 90 * MIN, 2],
+      ["No category | Review", 2 * HOUR, 1],
+      ["Proj | Write docs", 90 * MIN, 2],
     ]);
   });
 
@@ -50,7 +50,15 @@ describe("groupEntries by item", () => {
       ],
       false
     );
-    expect(rows[0].label).toBe("Old spelling");
+    expect(rows[0].label).toBe("No category | Old spelling");
+  });
+
+  it("fills a blank work name with a dash and keeps the category first", () => {
+    const rows = groupEntries(
+      [makeEntry({ title: " ", category: "Proj" }), makeEntry({ title: "", category: " " })],
+      false
+    );
+    expect(rows.map((r) => r.label)).toEqual(["No category | -", "Proj | -"]);
   });
 
   it("sorts entries inside a row by start time", () => {
@@ -65,7 +73,7 @@ describe("groupEntries by item", () => {
       [makeEntry({ title: "Bravo" }), makeEntry({ title: "Alpha" })],
       false
     );
-    expect(rows.map((r) => r.label)).toEqual(["Alpha", "Bravo"]);
+    expect(rows.map((r) => r.label)).toEqual(["No category | Alpha", "No category | Bravo"]);
   });
 
   it("counts negative durations as zero", () => {
@@ -110,6 +118,10 @@ describe("groupByTitle", () => {
       ["docs", 3 * HOUR, 2],
       ["Review", 30 * MIN, 1],
     ]);
+  });
+
+  it("shows a blank work name as a dash", () => {
+    expect(groupByTitle([makeEntry({ title: " " })])[0].title).toBe("-");
   });
 });
 
@@ -182,6 +194,13 @@ describe("summaryLine", () => {
     expect(rowText(row, true)).toBe("Docs [x, y]  1h 30m (2 entries)");
   });
 
+  it("separates every field of a work item with a pipe", () => {
+    const item = { ...row, label: "Proj | Docs", byItem: true };
+    expect(summaryLine(item, false, 0)).toBe("1. Proj | Docs | 1h 30m | 2 entries");
+    expect(summaryLine(item, true, 0)).toBe("1. Proj | Docs | x, y | 1h 30m | 2 entries");
+    expect(summaryLine({ ...item, tags: [] }, true, 0)).toBe("1. Proj | Docs | - | 1h 30m | 2 entries");
+  });
+
   it("omits the tag block when there are no tags", () => {
     expect(summaryLine({ ...row, tags: [] }, true, 0)).toBe("1. Docs  1h 30m (2 entries)");
   });
@@ -213,8 +232,8 @@ describe("buildSummaryText", () => {
         "Daily",
         "Total: 2h 15m (2 entries)",
         "",
-        "1. Docs · Proj  1h 30m (1 entry)",
-        "2. Review  45m (1 entry)",
+        "1. Proj | Docs | 1h 30m | 1 entry",
+        "2. No category | Review | 45m | 1 entry",
       ].join("\n")
     );
   });
@@ -227,13 +246,26 @@ describe("buildSummaryText", () => {
         "Daily",
         "Total: 2h 15m (2 entries)",
         "",
-        "1. Docs · Proj  1h 30m (1 entry)",
-        "2. Review  45m (1 entry)",
+        "1. Proj | Docs | 1h 30m | 1 entry",
+        "2. No category | Review | 45m | 1 entry",
         "",
         "Notes:",
-        "2026-12-03 09:00:00–10:30:00 · Docs · Proj · wrote intro",
+        "2026-12-03 09:00:00–10:30:00 | Proj | Docs | wrote intro",
       ].join("\n")
     );
+  });
+
+  it("keeps merged rows as they were and dashes a blank name in notes", () => {
+    const call = makeEntry({ title: "", category: "Proj", start: at(9), end: at(10), note: "call" });
+    expect(
+      buildSummaryText({
+        title: "Daily",
+        entries: [call],
+        rows: groupEntries([call], true),
+        includeNotes: true,
+        includeTags: false,
+      }).split("\n").slice(3)
+    ).toEqual(["1. Proj  1h 00m (1 entry)", "", "Notes:", "2026-12-03 09:00:00–10:00:00 | Proj | - | call"]);
   });
 
   it("omits the Notes block when no entry has a note", () => {
@@ -256,7 +288,7 @@ describe("buildSummaryText", () => {
 
     const capped = buildSummaryText({ ...base, includeNotes: false }).split("\n");
     expect(capped.filter((l) => /^\d+\. /.test(l))).toHaveLength(11);
-    expect(capped.at(-1)).toMatch(/^11\. Other {2}3m \(2 entries\)$/);
+    expect(capped.at(-1)).toBe("11. Other | - | 3m | 2 entries");
 
     const full = buildSummaryText({ ...base, includeNotes: true }).split("\n");
     expect(full.filter((l) => /^\d+\. /.test(l))).toHaveLength(12);

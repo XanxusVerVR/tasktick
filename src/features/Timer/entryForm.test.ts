@@ -132,7 +132,7 @@ describe("buildContinuedEntries", () => {
   const source = makeEntry({
     id: "src",
     title: "Deck",
-    category: "Client A",
+    category: "Consulting",
     tags: ["deck"],
     note: "v2",
     details: { client: ["ACME"] },
@@ -152,7 +152,7 @@ describe("buildContinuedEntries", () => {
         {
           id: "n1",
           title: "Deck",
-          category: "Client A",
+          category: "Consulting",
           tags: ["deck"],
           note: "v2",
           details: { client: ["ACME"] },
@@ -179,21 +179,21 @@ describe("buildContinuedEntries", () => {
       ["n1", s, s + 1000],
       ["n2", e, e + 2000],
     ]);
-    for (const x of result.entries) expect(x).toMatchObject({ title: "Deck", category: "Client A", note: "v2" });
+    for (const x of result.entries) expect(x).toMatchObject({ title: "Deck", category: "Consulting", note: "v2" });
   });
 
   it("cleans the copied info like a regular save", () => {
     const messy = {
       ...source,
       title: "  Deck   v2 ",
-      category: " Client  A ",
+      category: " Customer  Support ",
       note: "   ",
       details: { client: [" ACME ", "acme"], people: [] },
     };
     const result = buildContinuedEntries(messy, newEntryDraft(s, e), 5, ids());
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.entries[0]).toMatchObject({ title: "Deck v2", category: "Client A", details: { client: ["ACME"] } });
+    expect(result.entries[0]).toMatchObject({ title: "Deck v2", category: "Customer Support", details: { client: ["ACME"] } });
     expect(result.entries[0].note).toBeUndefined();
     expect(result.entries[0].details).not.toBe(messy.details);
   });

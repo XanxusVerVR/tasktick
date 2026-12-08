@@ -11,7 +11,26 @@ export type SummaryRow = {
   tags: string[];
   entries: WorkEntry[];
   isOther?: boolean;
+  /** a work item ("category | name") rather than a merged category */
+  byItem?: boolean;
 };
+
+/** Stands in for an empty field so every field keeps its position. */
+const BLANK = "-";
+const SEPARATOR = " | ";
+
+export function titleLabel(entry: WorkEntry): string {
+  return entry.title.trim() || BLANK;
+}
+
+function categoryLabel(entry: WorkEntry): string {
+  return entry.category?.trim() || "No category";
+}
+
+/** "Consulting | Deck design": the category always comes first. */
+function itemLabel(entry: WorkEntry): string {
+  return [categoryLabel(entry), titleLabel(entry)].join(SEPARATOR);
+}
 
 function latestEntry(entries: WorkEntry[]): WorkEntry {
   return entries.reduce((a, b) => (b.start >= a.start ? b : a));
@@ -30,21 +49,14 @@ export function groupEntries(
   for (const [key, list] of map) {
     const last = latestEntry(list);
     const tags = unionTags(list);
-    let label: string;
-    if (mergeByCategory) {
-      label = last.category?.trim() || "No category";
-    } else {
-      const title = last.title.trim();
-      const category = last.category?.trim();
-      label = title && category ? `${title} · ${category}` : category || title || "Untitled";
-    }
     rows.push({
       key,
-      label,
+      label: mergeByCategory ? categoryLabel(last) : itemLabel(last),
       ms: totalMs(list),
       count: list.length,
       tags,
       entries: list.sort(byStartAsc),
+      byItem: !mergeByCategory,
     });
   }
 
@@ -64,7 +76,7 @@ export function groupByTitle(entries: WorkEntry[]): TitleGroup[] {
     .map((list) => {
       const latest = latestEntry(list);
       return {
-        title: latest.title.trim() || "Untitled",
+        title: titleLabel(latest),
         ms: totalMs(list),
         count: list.length,
         entries: list.sort(byStartAsc),
@@ -99,6 +111,7 @@ export function topRows(rows: SummaryRow[], limit = 10): SummaryRow[] {
     tags: unionTags(entries),
     entries: entries.sort(byStartAsc),
     isOther: true,
+    byItem: rest[0].byItem,
   });
   return top;
 }
@@ -107,8 +120,20 @@ export function entryCountLabel(count: number): string {
   return count === 1 ? "1 entry" : `${count} entries`;
 }
 
-/** One row as text, without the list number: "Docs [x]  1h 30m (2 entries)". */
+/**
+ * One row as text, without the list number:
+ * "Proj | Docs | x | 1h 30m | 2 entries" for a work item,
+ * "Proj [x]  1h 30m (2 entries)" for a merged category.
+ */
 export function rowText(row: SummaryRow, includeTags: boolean): string {
+  if (row.byItem) {
+    return [
+      row.isOther ? `${row.label}${SEPARATOR}${BLANK}` : row.label,
+      ...(includeTags ? [row.tags.join(", ") || BLANK] : []),
+      fmtDuration(row.ms),
+      entryCountLabel(row.count),
+    ].join(SEPARATOR);
+  }
   const tags = includeTags && row.tags.length ? ` [${row.tags.join(", ")}]` : "";
   return `${row.label}${tags}  ${fmtDuration(row.ms)} (${entryCountLabel(row.count)})`;
 }
@@ -147,11 +172,12 @@ export function buildSummaryText(input: SummaryTextInput): string {
     if (notes.length > 0) {
       lines.push("", "Notes:");
       for (const entry of notes) {
-        const category = entry.category?.trim();
-        const title = entry.title.trim();
-        const head = title && category ? `${title} · ${category}` : category || title || "Untitled";
         lines.push(
-          `${fmtDateTime(entry.start)}–${fmtTime(entry.end)} · ${head} · ${(entry.note ?? "").trim()}`
+          [
+            `${fmtDateTime(entry.start)}–${fmtTime(entry.end)}`,
+            itemLabel(entry),
+            (entry.note ?? "").trim(),
+          ].join(SEPARATOR)
         );
       }
     }

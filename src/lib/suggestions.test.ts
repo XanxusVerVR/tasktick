@@ -128,11 +128,11 @@ describe("buildCategoryHistory", () => {
 
   it("keeps the newest spelling of a category", () => {
     const history = buildCategoryHistory([
-      makeEntry({ category: "Client a", start: daysAgo(1) }),
-      makeEntry({ category: "CLIENT A", start: daysAgo(4) }),
+      makeEntry({ category: "Consulting", start: daysAgo(1) }),
+      makeEntry({ category: "CONSULTING", start: daysAgo(4) }),
     ]);
     expect(history).toEqual([
-      { category: "Client a", count: 2, lastUsedAt: daysAgo(1) },
+      { category: "Consulting", count: 2, lastUsedAt: daysAgo(1) },
     ]);
   });
 });
@@ -140,12 +140,12 @@ describe("buildCategoryHistory", () => {
 describe("buildCategoryOptions", () => {
   it("puts recently used categories above configured ones", () => {
     const entries = [
-      makeEntry({ category: "Client A", start: daysAgo(1) }),
+      makeEntry({ category: "Consulting", start: daysAgo(1) }),
       makeEntry({ category: "Internal", start: daysAgo(2) }),
       makeEntry({ category: "Old project", start: daysAgo(10) }),
     ];
-    expect(buildCategoryOptions(entries, ["Archive", "Client A"])).toEqual([
-      "Client A",
+    expect(buildCategoryOptions(entries, ["Archive", "Consulting"])).toEqual([
+      "Consulting",
       "Internal",
       "Old project",
       "Archive",
@@ -248,12 +248,12 @@ describe("buildContinueOptions", () => {
   const at = (h: number, mi = 0) => fromGmt8(2026, 12, 3, h, mi);
 
   it("keeps the latest entry per work name and category, newest first", () => {
-    const latest = makeEntry({ id: "late", title: "Deck", category: "Client A", start: at(11) });
+    const latest = makeEntry({ id: "late", title: "Deck", category: "Consulting", start: at(11) });
     const options = buildContinueOptions(
       [
-        makeEntry({ id: "early", title: "Deck", category: "Client A", start: at(9) }),
+        makeEntry({ id: "early", title: "Deck", category: "Consulting", start: at(9) }),
         latest,
-        makeEntry({ id: "mid", title: " deck ", category: "client a", start: at(10) }),
+        makeEntry({ id: "mid", title: " deck ", category: "consulting", start: at(10) }),
         makeEntry({ id: "other", title: "Deck", category: "Internal", start: at(8) }),
         makeEntry({ id: "blank", title: "", category: "Research", start: at(12) }),
       ],

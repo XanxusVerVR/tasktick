@@ -57,27 +57,27 @@ const seeded = await page.evaluate(() => {
   const todayUtc = Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate());
   const todayStart = todayUtc - GMT8;
   const rows = [
-    [0, 1.33, "Deck design", "Client A", ["client", "deck"], "Reviewed with the client"],
+    [0, 1.33, "Deck design", "Consulting", ["client", "deck"], "Reviewed with the client"],
     [0, 0.75, "Internal meetings", "Internal", ["meeting"], "Weekly sync"],
-    [1, 2, "Deck design", "Client A", ["client"], ""],
+    [1, 2, "Deck design", "Consulting", ["client"], ""],
     [1, 1.5, "Requirements interview", "Internal", ["interview"], ""],
     [2, 3, "Development", "Project B", ["build"], ""],
     [2, 1, "Admin tasks", "Internal", [], ""],
-    [5, 1, "Deck design", "Client A", ["client"], ""],
-    [10, 2, "Deck design", "Client B", ["client"], ""],
+    [5, 1, "Deck design", "Consulting", ["client"], ""],
+    [10, 2, "Deck design", "Customer Support", ["client"], ""],
     [15, 2, "Development", "Project B", [], ""],
     [20, 1.5, "QA review", "Project B", [], ""],
-    [25, 0.75, "Client call", "Client A", ["call"], ""],
+    [25, 0.75, "Client call", "Consulting", ["call"], ""],
     [30, 4, "Research", "Internal", [], ""],
-    [40, 3, "Deck design", "Client A", ["deck"], ""],
+    [40, 3, "Deck design", "Consulting", ["deck"], ""],
     [50, 2, "Admin tasks", "Internal", [], ""],
     [60, 2.5, "Prototype", "Project C", [], ""],
     [70, 3, "Research", "Internal", [], ""],
     [80, 1, "Retro", "Internal", [], ""],
     [85, 2, "Admin tasks", "Internal", [], ""],
-    [89, 1, "Deck design", "Client A", [], ""],
+    [89, 1, "Deck design", "Consulting", [], ""],
     [100, 2, "Legacy migration", "Project B", [], ""],
-    [120, 1.5, "Client call", "Client A", [], ""],
+    [120, 1.5, "Client call", "Consulting", [], ""],
     [150, 3, "Prototype", "Project C", [], ""],
   ];
   return rows.map(([offset, hours, title, category, tags, note]) => {
@@ -132,7 +132,7 @@ console.log("today total:", await page.locator(".total-card .big").innerText());
 await page.getByRole("button", { name: "+ Add past entry" }).click();
 await page.waitForSelector(".sheet");
 await page.locator(".combobox input").fill("Backfilled task");
-await page.locator('.sheet select[aria-label="Category"]').selectOption("Client A");
+await page.locator('.sheet select[aria-label="Category"]').selectOption("Consulting");
 const backfillTimes = page.locator(".sheet input[type=datetime-local]");
 await backfillTimes.nth(0).fill(`${todayKey}T09:00:00`);
 await backfillTimes.nth(1).fill(`${todayKey}T10:00:00`);
@@ -294,7 +294,7 @@ console.log(
 );
 console.log(
   "has tags:",
-  withNotes.includes("[client, deck]"),
+  withNotes.includes("| client, deck |"),
   "has notes block:",
   withNotes.includes("Notes:")
 );

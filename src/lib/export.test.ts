@@ -144,9 +144,9 @@ describe("parseJSONBackup", () => {
   });
 
   it("round-trips an entry with a category but no work name", () => {
-    const categoryOnly = makeEntry({ id: "c1", title: "", category: "Client A", start: full.start, end: full.end });
+    const categoryOnly = makeEntry({ id: "c1", title: "", category: "Consulting", start: full.start, end: full.end });
     expect(parseJSONBackup(toJSON([categoryOnly]))).toMatchObject([
-      { id: "c1", title: "", category: "Client A" },
+      { id: "c1", title: "", category: "Consulting" },
     ]);
   });
 

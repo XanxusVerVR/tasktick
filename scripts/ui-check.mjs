@@ -85,13 +85,13 @@ const entryRow = (id, title, category, tags, start, end, note, details = {}) => 
   deleted: false,
 });
 const remoteEntries = [
-  entryRow("e1", "Deck design", "Client A", ["client", "deck", "review", "extra"], at(0, 9), at(0, 10, 30), "Reviewed with the client", { location: ["Office"], people: ["Amy", "Bob"] }),
+  entryRow("e1", "Deck design", "Consulting", ["client", "deck", "review", "extra"], at(0, 9), at(0, 10, 30), "Reviewed with the client", { location: ["Office"], people: ["Amy", "Bob"] }),
   entryRow("e2", "Code review", null, [], at(0, 11), at(0, 11, 45), null),
-  entryRow("e3", "Deck design", "Client A", ["deck"], at(-1, 14), at(-1, 16), null),
+  entryRow("e3", "Deck design", "Consulting", ["deck"], at(-1, 14), at(-1, 16), null),
   entryRow("e4", "Planning", "Internal", ["ops"], at(-3, 10), at(-3, 11), "Q1 plan"),
 ];
 const remoteSettings = {
-  data: { categoryName: "Project", categoryOptions: ["Client A"], theme: "dark" },
+  data: { categoryName: "Project", categoryOptions: ["Consulting"], theme: "dark" },
   updated_at: iso(Date.now() - 7200e3),
 };
 
@@ -231,13 +231,13 @@ try {
     `Daily summary (${today})`,
     "Total: 2h 15m (2 entries)",
     "",
-    "1. Client A  1h 30m (1 entry)",
+    "1. Consulting  1h 30m (1 entry)",
     "2. No category  45m (1 entry)",
   ].join("\n");
   check("today digest", await text(".summary-box"), digest);
   check("entry rows, newest first, with tags and note", await texts(".entry-row"), [
     "Code review\n11:00:00–11:45:00\n45m",
-    "Client A\n09:00:00–10:30:00 · Deck design\nclient\ndeck\nreview\n+1\n1h 30m\n📝",
+    "Consulting\n09:00:00–10:30:00 · Deck design\nclient\ndeck\nreview\n+1\n1h 30m\n📝",
   ]);
 
   begin("Editing an entry");
@@ -254,7 +254,7 @@ try {
   check("an entry without a category is not given one", await editCategory.inputValue(), "");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   check("saving still needs a category", await text(".sheet .error"), "Category is required.");
-  await editCategory.selectOption("Client A");
+  await editCategory.selectOption("Consulting");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle(800);
   check("save uploads the edited entry", lastPush("entries")?.map((row) => [row.title, row.tags]), [["Code review", ["urgent fix"]]]);
@@ -289,7 +289,7 @@ try {
       `Daily summary (${today})`,
       "Total: 2h 15m (2 entries)",
       "",
-      "1. Client A  2h 15m (2 entries)",
+      "1. Consulting  2h 15m (2 entries)",
     ].join("\n")
   );
 
@@ -331,17 +331,17 @@ try {
       `90-day summary (${d90Start} – ${today})`,
       "Total: 5h 15m (4 entries)",
       "",
-      "1. Client A  4h 15m (3 entries)",
+      "1. Consulting  4h 15m (3 entries)",
       "2. Internal  1h 00m (1 entry)",
     ].join("\n")
   );
   check("90 days: category chart legends", (await texts(".legend-row")).map((row) => row.split("\n")[0]), [
-    "Client A",
+    "Consulting",
     "Internal",
   ]);
   await page.locator(".legend-row").first().click();
   const detail = await text(".sheet");
-  check("legend opens a detail sheet", detail.split("\n").slice(0, 3), ["Client A", "×", "4h 15m · 3 entries"]);
+  check("legend opens a detail sheet", detail.split("\n").slice(0, 3), ["Consulting", "×", "4h 15m · 3 entries"]);
   check("detail lists entries with dates", detail, new RegExp(`${yesterday} 14:00:00–16:00:00 · Deck design`));
   await page.locator(".sheet .icon-btn").click();
 
@@ -350,16 +350,16 @@ try {
   await page.locator(".summary-card .switch").click();
   await settle();
   check("work item summary after toggling", (await text(".summary-box")).split("\n").slice(3), [
-    "1. Deck design · Client A  3h 30m (2 entries)",
-    "2. Planning · Internal  1h 00m (1 entry)",
-    "3. Code review · Client A  45m (1 entry)",
+    "1. Consulting | Deck design | 3h 30m | 2 entries",
+    "2. Internal | Planning | 1h 00m | 1 entry",
+    "3. Consulting | Code review | 45m | 1 entry",
   ]);
   await page.locator('label:has-text("Include tags") input').check();
   await page.locator('label:has-text("Include notes") input').check();
   await settle();
   const withExtras = await text(".summary-box");
-  check("summary includes tags", withExtras, /3\. Code review · Client A \[urgent fix\] {2}45m \(1 entry\)/);
-  check("summary includes notes", withExtras, /\nNotes:\n.* · Planning · Internal · Q1 plan\n/);
+  check("summary includes tags", withExtras, /3\. Consulting \| Code review \| urgent fix \| 45m \| 1 entry/);
+  check("summary includes notes", withExtras, /\nNotes:\n.* \| Internal \| Planning \| Q1 plan\n/);
 
   begin("Settings");
   await openTab("Settings");
@@ -367,11 +367,11 @@ try {
   check("switches are labelled", await texts(".switchline span"), ["Read-only on this device", "Merge by category"]);
   check("retention text", await page.locator(".card", { hasText: "Data retention" }).innerText(), /Keeps entries from the last 2 years/);
   const optionInput = page.locator('input[placeholder="Add option"]');
-  await optionInput.fill("  Client   B ");
+  await optionInput.fill("  Customer   Support ");
   await optionInput.press("Enter");
-  await optionInput.fill("client b");
+  await optionInput.fill("customer support");
   await optionInput.press("Enter");
-  check("category option added once, cleaned", await page.locator(".card", { hasText: "Category options" }).locator(".chip").allInnerTexts(), ["Client A ×", "Client B ×"]);
+  check("category option added once, cleaned", await page.locator(".card", { hasText: "Category options" }).locator(".chip").allInnerTexts(), ["Consulting ×", "Customer Support ×"]);
   await page.getByRole("button", { name: "Light" }).click();
   await settle();
   check("theme switches", await page.evaluate(() => document.documentElement.dataset.theme), "light");
@@ -386,7 +386,7 @@ try {
   await settle(1200);
   check("settings uploaded after edits", lastPush("settings")?.[0]?.data, {
     categoryName: "Project",
-    categoryOptions: ["Client A", "Client B"],
+    categoryOptions: ["Consulting", "Customer Support"],
     theme: "light",
     mergeByCategory: false,
     includeNotes: true,
@@ -402,11 +402,11 @@ try {
   check("add sheet opens", await text(".sheet h3"), "What were you working on?");
   check("add sheet does not offer Continue", (await texts(".sheet .field > label")).includes("Continue"), false);
   const category = page.locator('.sheet select[aria-label="Category"]');
-  check("category preselects the most recent use", await category.inputValue(), "Client A");
+  check("category preselects the most recent use", await category.inputValue(), "Consulting");
   await category.selectOption("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   check("a category is required", await text(".sheet .error"), "Category is required.");
-  await category.selectOption("Client A");
+  await category.selectOption("Consulting");
   const [startInput, endInput] = await page.locator('.sheet input[type="datetime-local"]').all();
   await page.locator(".combobox input").fill("Retro");
   await startInput.fill(`${today}T13:00:00`);
@@ -425,7 +425,7 @@ try {
   await modeInput.press("Enter");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle(800);
-  check("new entry listed first, shown by category", (await texts(".entry-row .entry-title"))[0], "Client A");
+  check("new entry listed first, shown by category", (await texts(".entry-row .entry-title"))[0], "Consulting");
   check("new entry uploaded", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", false]]);
   check("details uploaded", lastPush("entries")?.[0]?.details, { location: ["Office"], people: ["Amy", "Bob"], mode: ["Remote"] });
   await page.getByRole("button", { name: "+ Add past entry" }).click();
@@ -445,7 +445,7 @@ try {
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Delete" }).click();
   await settle(800);
-  check("deleted entry disappears", await texts(".entry-row .entry-title"), ["Client A", "Client A"]);
+  check("deleted entry disappears", await texts(".entry-row .entry-title"), ["Consulting", "Consulting"]);
   check("deletion uploaded as a tombstone", lastPush("entries")?.map((row) => [row.title, row.deleted]), [["Retro", true]]);
   check("today total back to before", await text(".total-card .big"), "2h 15m");
 
@@ -472,7 +472,7 @@ try {
     buffer: Buffer.from(
       JSON.stringify({
         entries: [
-          { id: "imported-1", title: "Imported task", category: "Client A", tags: ["old"], start: `${dayKey(at(-5, 12))} 09:00:00`, end: `${dayKey(at(-5, 12))} 10:00:00` },
+          { id: "imported-1", title: "Imported task", category: "Consulting", tags: ["old"], start: `${dayKey(at(-5, 12))} 09:00:00`, end: `${dayKey(at(-5, 12))} 10:00:00` },
           { id: "bad", title: "", start: "nope", end: "nope" },
         ],
       })
@@ -488,7 +488,7 @@ try {
   await openTab("History");
   await page.locator(".history-search input").fill("imported");
   await settle();
-  check("imported entry appears in History", await texts(".entry-row .entry-title"), ["Client A"]);
+  check("imported entry appears in History", await texts(".entry-row .entry-title"), ["Consulting"]);
   await page.locator(".history-search button").click();
 
   begin("Reload");

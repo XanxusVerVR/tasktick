@@ -15,6 +15,7 @@ import {
   groupByTitle,
   groupEntries,
   rowText,
+  titleLabel,
   topRows,
   type SummaryRow,
 } from "../../lib/summary";
@@ -304,7 +305,7 @@ export function SummaryView({
                     {settings.mergeByCategory && (
                       <div className="group-subrows">
                         {groupByTitle(row.entries).map((sub) => (
-                          <div key={sub.title} className="group-subrow">
+                          <div key={sub.entries[0].id} className="group-subrow">
                             <span className="group-subtitle">{sub.title}</span>
                             <span className="group-submeta">
                               {fmtDuration(sub.ms)} · {entryCountLabel(sub.count)}
@@ -316,7 +317,7 @@ export function SummaryView({
                     {row.entries.map((entry) => (
                       <div key={entry.id} className="group-entry">
                         <span className="group-entry-title">
-                          {entry.title}
+                          {titleLabel(entry)}
                           {entry.note && <span className="note-icon">📝</span>}
                         </span>
                         <span className="group-entry-time">

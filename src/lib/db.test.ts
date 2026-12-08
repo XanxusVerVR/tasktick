@@ -176,3 +176,31 @@ describe("applyTheme", () => {
     expect(() => applyTheme("dark")).not.toThrow();
   });
 });
+
+describe("running timer notes", () => {
+  it("round-trip with the half-typed one", () => {
+    const running = {
+      startedAt: 100,
+      segments: [],
+      resumedAt: 100,
+      notes: [{ at: 110, text: "a" }],
+      noteDraft: { at: 120, text: "ha" },
+    };
+    persistRunning(running);
+    expect(loadRunning()).toEqual(running);
+  });
+
+  it("drops malformed notes", () => {
+    localStorage.setItem(
+      "tasktick-running",
+      JSON.stringify({
+        startedAt: 100,
+        segments: [],
+        resumedAt: 100,
+        notes: [{ at: 110, text: "a" }, { at: "x", text: "b" }, { at: 1 }, null],
+        noteDraft: "oops",
+      })
+    );
+    expect(loadRunning()).toEqual({ startedAt: 100, segments: [], resumedAt: 100, notes: [{ at: 110, text: "a" }] });
+  });
+});

@@ -44,6 +44,9 @@ export type Settings = {
 /** A stretch of active (unpaused) time, in real wall-clock time. */
 export type Segment = { start: number; end: number };
 
+/** A note taken while the timer runs; `at` is when it was written. */
+export type TimerNote = { at: number; text: string };
+
 /**
  * The running timer. `startedAt` is the original start; `segments` are the
  * finished active stretches, oldest first, and `resumedAt` is when the
@@ -54,7 +57,13 @@ export type Running = {
   startedAt: number;
   segments: Segment[];
   resumedAt: number | null;
+  /** oldest first */
+  notes?: TimerNote[];
+  /** Text typed but not added yet; `at` is the last keystroke. */
+  noteDraft?: TimerNote;
 };
+
+export type TimerNotesPatch = Pick<Running, "notes" | "noteDraft">;
 
 /** What the entry editor sheet is opened with. */
 export type EditorDraft = {
@@ -67,6 +76,8 @@ export type EditorDraft = {
    * form's details. `entry.start`/`end` span the first to the last.
    */
   segments?: Segment[];
+  /** Notes taken on a paused-and-resumed timer, one text per `segments` item. */
+  segmentNotes?: string[];
   /** Opened by stopping the timer: offers Continue. */
   fromTimer?: true;
 };

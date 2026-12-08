@@ -64,27 +64,28 @@ export type EntriesFormResult = { ok: true; entries: WorkEntry[] } | { ok: false
 /**
  * For a paused-and-resumed timer: one new entry per active stretch, each with
  * the form's details and its own real start and end. The form's time inputs
- * are not used.
+ * are not used. `segmentNotes`, when given, replaces the shared note.
  */
 export function buildSegmentEntries(
   segments: Segment[],
-  form: Omit<EntryForm, "startInput" | "endInput">,
+  form: Omit<EntryForm, "startInput" | "endInput"> & { segmentNotes?: string[] },
   now: number = Date.now(),
   newId: () => string = () => crypto.randomUUID()
 ): EntriesFormResult {
   const category = cleanLabel(form.category);
   if (!category) return { ok: false, error: "Category is required." };
   const title = cleanLabel(form.title);
-  const note = form.note.trim() || undefined;
+  const noteFor = (index: number) =>
+    (form.segmentNotes ? form.segmentNotes[index] : form.note)?.trim() || undefined;
   const details = cleanDetails(form.details);
   return {
     ok: true,
-    entries: segments.map((segment) => ({
+    entries: segments.map((segment, index) => ({
       id: newId(),
       title,
       category,
       tags: form.tags,
-      note,
+      note: noteFor(index),
       details,
       start: segment.start,
       end: segment.end,
@@ -97,7 +98,8 @@ export function buildSegmentEntries(
 
 /**
  * Continue `source`: the same work name, category, tags, note and details on
- * the stopped timer's time, one new entry per active stretch.
+ * the stopped timer's time, one new entry per active stretch. Notes on the
+ * draft itself win; the source's note is copied only when there are none.
  */
 export function buildContinuedEntries(
   source: WorkEntry,
@@ -112,16 +114,21 @@ export function buildContinuedEntries(
   // Cleaned like a regular save, so imported or older entries copy tidily.
   const title = cleanLabel(source.title);
   const category = cleanLabel(source.category ?? "") || undefined;
-  const note = source.note?.trim() || undefined;
+  const ownNotes = spans.map(
+    (_, index) =>
+      (draft.segmentNotes ? draft.segmentNotes[index] : draft.entry.note)?.trim() || undefined
+  );
+  const hasOwnNotes = ownNotes.some(Boolean);
+  const sourceNote = source.note?.trim() || undefined;
   const details = cleanDetails(source.details);
   return {
     ok: true,
-    entries: spans.map((span) => ({
+    entries: spans.map((span, index) => ({
       id: newId(),
       title,
       category,
       tags: [...source.tags],
-      note,
+      note: hasOwnNotes ? ownNotes[index] : sourceNote,
       details,
       start: span.start,
       end: span.end,

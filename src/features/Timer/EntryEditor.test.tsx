@@ -507,3 +507,62 @@ describe("EntryEditor: continue", () => {
     expect(screen.queryByText("Continue")).toBeNull();
   });
 });
+
+describe("EntryEditor timer notes", () => {
+  const settings = { ...DEFAULT_SETTINGS, categoryOptions: ["Consulting"] };
+  const source = makeEntry({
+    title: "Deck",
+    category: "Consulting",
+    note: "old",
+    start: fromGmt8(2026, 12, 3, 7),
+    end: fromGmt8(2026, 12, 3, 8),
+  });
+  const segments = [
+    { start, end: start + 600e3 },
+    { start: end - 600e3, end },
+  ];
+  const single = (): EditorDraft => {
+    const draft = segmentsDraft([{ start, end }]);
+    return { ...draft, entry: { ...draft.entry, note: "09:10 new" } };
+  };
+  const split = (): EditorDraft => ({ ...segmentsDraft(segments), segmentNotes: ["09:01 a", ""] });
+  const notes = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls[0][0].map((e: WorkEntry) => e.note);
+  const continueDeck = () => fireEvent.click(chip("Deck · Consulting · 1h 00m"));
+
+  it("shows and saves one note per stretch", () => {
+    const { onSaveMany, save } = setup(split(), settings, [source]);
+    const areas = [...document.querySelectorAll("textarea")];
+    expect(areas.map((area) => area.value)).toEqual(["09:01 a", ""]);
+    fireEvent.change(areas[1], { target: { value: "10:25 b" } });
+    save();
+    expect(notes(onSaveMany)).toEqual(["09:01 a", "10:25 b"]);
+  });
+
+  it("keeps one shared note when none were taken while running", () => {
+    const { onSaveMany, save } = setup(segmentsDraft(segments), settings, [source]);
+    const areas = [...document.querySelectorAll("textarea")];
+    expect(areas).toHaveLength(1);
+    fireEvent.change(areas[0], { target: { value: "both" } });
+    save();
+    expect(notes(onSaveMany)).toEqual(["both", "both"]);
+  });
+
+  it("Continue uses this timer's note over the copied one", () => {
+    const { onSaveMany } = setup(single(), settings, [source]);
+    continueDeck();
+    expect(notes(onSaveMany)).toEqual(["09:10 new"]);
+  });
+
+  it("Continue keeps notes on their own stretch", () => {
+    const { onSaveMany } = setup(split(), settings, [source]);
+    continueDeck();
+    expect(notes(onSaveMany)).toEqual(["09:01 a", undefined]);
+  });
+
+  it("Continue copies the old note once this timer's is cleared", () => {
+    const { onSaveMany } = setup(single(), settings, [source]);
+    fireEvent.change(document.querySelector("textarea")!, { target: { value: " " } });
+    continueDeck();
+    expect(notes(onSaveMany)).toEqual(["old"]);
+  });
+});

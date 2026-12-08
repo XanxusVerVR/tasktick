@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { EditorDraft, Running } from "../types";
+import type { EditorDraft, Running, TimerNotesPatch } from "../types";
 import { loadRunning, persistRunning } from "../lib/db";
 import { autoStopDraft, stopDraft } from "./drafts";
 
@@ -70,6 +70,13 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
     setRunning({ ...running, resumedAt: Date.now() });
   }, [running, setRunning]);
 
+  const setNotes = useCallback(
+    (patch: TimerNotesPatch) => {
+      if (running) setRunning({ ...running, ...patch });
+    },
+    [running, setRunning]
+  );
+
   const stop = useCallback(
     (endMs: number) => {
       if (!running) return;
@@ -79,5 +86,5 @@ export function useTimer(openEditor: (draft: EditorDraft) => void) {
     [running, setRunning, openEditor]
   );
 
-  return { running, restore, start, pause, resume, stop };
+  return { running, restore, start, pause, resume, setNotes, stop };
 }

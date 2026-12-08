@@ -228,3 +228,25 @@ describe("useTimer", () => {
     expect(openEditor).not.toHaveBeenCalled();
   });
 });
+
+describe("useTimer notes", () => {
+  it("are persisted, survive pausing, and reach the draft", () => {
+    const { timer, openEditor } = setup();
+    act(() => timer().start());
+    act(() => timer().setNotes({ notes: [{ at: T0, text: "a" }] }));
+    expect(JSON.parse(stored()!).notes).toEqual([{ at: T0, text: "a" }]);
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => timer().pause());
+    act(() => timer().stop(T0 + 120_000));
+    expect(openEditor.mock.calls[0][0].entry.note).toBe("16:00 a");
+
+    act(() => timer().start());
+    expect(timer().running?.notes).toBeUndefined();
+  });
+
+  it("are ignored when idle", () => {
+    const { timer } = setup();
+    act(() => timer().setNotes({ notes: [{ at: T0, text: "a" }] }));
+    expect(timer().running).toBeNull();
+  });
+});

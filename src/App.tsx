@@ -18,6 +18,7 @@ import { browserPersistence, loadLocalState } from "./app/boot";
 import { pastEntryDraft } from "./app/drafts";
 import { useTimer } from "./app/useTimer";
 import { TimerView } from "./features/Timer/TimerView";
+import { TimerNotes } from "./features/Timer/TimerNotes";
 import { EntryEditor } from "./features/Timer/EntryEditor";
 import { TodayView } from "./features/Today/TodayView";
 import { HistoryView } from "./features/History/HistoryView";
@@ -58,7 +59,7 @@ export default function App() {
   const [summaryDay, setSummaryDay] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorDraft | null>(null);
   const [readOnly, setReadOnly] = useState(false);
-  const { running, restore, start, pause, resume, stop } = useTimer(setEditor);
+  const { running, restore, start, pause, resume, setNotes, stop } = useTimer(setEditor);
   const userId = session?.user.id ?? null;
 
   const applySession = useCallback(
@@ -204,7 +205,16 @@ export default function App() {
               onPause={pause}
               onResume={resume}
               onStop={stop}
-            />
+            >
+              {running && (
+                <TimerNotes
+                  key={running.startedAt}
+                  running={running}
+                  readOnly={readOnly}
+                  onChange={setNotes}
+                />
+              )}
+            </TimerView>
             <TodayView
               entries={entries}
               settings={settings}

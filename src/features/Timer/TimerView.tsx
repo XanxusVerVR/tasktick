@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Running } from "../../types";
 import {
   AUTO_STOP_HOURS,
@@ -18,6 +18,8 @@ type Props = {
   onStop: (endMs: number) => void;
   onPause: () => void;
   onResume: () => void;
+  /** Shown under the buttons. */
+  children?: ReactNode;
 };
 
 export function TimerView({
@@ -27,6 +29,7 @@ export function TimerView({
   onStop,
   onPause,
   onResume,
+  children,
 }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const paused = running !== null && running.resumedAt === null;
@@ -67,6 +70,8 @@ export function TimerView({
           {paused ? "Resume" : "Pause"}
         </button>
       )}
+
+      {children}
 
       {running && (
         <div className="elapsed-sub">

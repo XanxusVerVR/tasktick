@@ -1,5 +1,6 @@
 import type { EditorDraft, Running, Segment } from "../types";
 import { AUTO_STOP_MS, pausedSince, runningElapsed, runningSegments } from "../lib/time";
+import { notesBySegment, notesText, takenNotes } from "../lib/timerNotes";
 
 type AutoStop = EditorDraft["autoStopped"];
 
@@ -40,14 +41,23 @@ export function capSegments(segments: Segment[], limitMs: number): Segment[] {
   return capped;
 }
 
+/** Put the timer's notes on its draft: split by stretch when it was paused. */
+function withNotes(draft: EditorDraft, running: Running): EditorDraft {
+  const notes = takenNotes(running);
+  if (notes.length === 0) return draft;
+  if (draft.segments) return { ...draft, segmentNotes: notesBySegment(notes, draft.segments) };
+  return { ...draft, entry: { ...draft.entry, note: notesText(notes) } };
+}
+
 /** The draft for stopping `running` at `now`. */
 export function stopDraft(running: Running, now: number): EditorDraft {
   const segments = runningSegments(running, now);
   // No active time at all (paused straight away): offer the bare range.
   if (segments.length === 0) {
-    return { ...newEntryDraft(running.startedAt, pausedSince(running) ?? now), fromTimer: true };
+    const draft = newEntryDraft(running.startedAt, pausedSince(running) ?? now);
+    return withNotes({ ...draft, fromTimer: true }, running);
   }
-  return segmentsDraft(segments);
+  return withNotes(segmentsDraft(segments), running);
 }
 
 /**
@@ -59,7 +69,8 @@ export function stopDraft(running: Running, now: number): EditorDraft {
 export function autoStopDraft(running: Running | null, now: number): EditorDraft | null {
   if (!running) return null;
   if (runningElapsed(running, now) >= AUTO_STOP_MS) {
-    return segmentsDraft(capSegments(runningSegments(running, now), AUTO_STOP_MS), "limit");
+    const segments = capSegments(runningSegments(running, now), AUTO_STOP_MS);
+    return withNotes(segmentsDraft(segments, "limit"), running);
   }
   const pausedAt = pausedSince(running);
   if (pausedAt !== null && now - pausedAt >= AUTO_STOP_MS) {

@@ -227,6 +227,45 @@ h3 {
   width: 100%;
 }
 
+.timer-notes {
+  text-align: left;
+}
+
+.timer-note-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.timer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.timer-note time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-note .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.timer-note-text {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.segment-note + .segment-note {
+  margin-top: 8px;
+}
+
 .segment-list {
   margin: 0 0 6px;
   padding-left: 18px;

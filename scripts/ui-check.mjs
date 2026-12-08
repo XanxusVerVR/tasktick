@@ -264,6 +264,12 @@ try {
   await page.locator(".timer-big").click();
   check("timer starts", await text(".timer-big small"), "Stop");
   check("auto-stop hint", await text(".timer-card .hint"), "Auto-stops after 8 hours.");
+  const noteInput = page.getByLabel("New note");
+  await noteInput.fill("first note");
+  await noteInput.press("Enter");
+  check("note added while running", await texts(".timer-note-text"), ["first note"]);
+  check("note input clears after adding", await noteInput.inputValue(), "");
+  await settle(1100);
   const runningElapsed = await text(".timer-big strong");
   await page.locator(".timer-pause").click();
   check("pause freezes the timer", await text(".timer-big small"), "Stop");
@@ -273,9 +279,16 @@ try {
   check("elapsed does not tick while paused", await text(".timer-big strong"), runningElapsed);
   await page.locator(".timer-pause").click();
   check("resume label", await text(".timer-pause"), "Pause");
+  await noteInput.fill("not added yet");
+  await settle(50);
   await page.locator(".timer-big").click();
   check("stopping asks for a name", await text(".sheet h3"), "What were you working on?");
   check("stopping offers today's entries to continue", (await texts(".sheet .field > label"))[0], "Continue");
+  check(
+    "notes split over the paused timer's entries",
+    await page.locator(".sheet textarea").evaluateAll((areas) => areas.map((area) => area.value.replace(/^\d\d:\d\d /, ""))),
+    ["first note", "not added yet"]
+  );
   await page.locator(".sheet .icon-btn").click();
 
   begin("Copy");

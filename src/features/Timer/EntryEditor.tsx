@@ -88,6 +88,8 @@ export function EntryEditor({
 
   const [tags, setTags] = useState<string[]>(initial.tags ?? []);
   const [note, setNote] = useState(initial.note ?? "");
+  // Set when notes were taken on a paused-and-resumed timer: one per stretch.
+  const [segmentNotes, setSegmentNotes] = useState(draft.segmentNotes);
   const [startInput, setStartInput] = useState(toInputDateTime(initial.start));
   const [endInput, setEndInput] = useState(toInputDateTime(initial.end));
   const [error, setError] = useState("");
@@ -111,7 +113,7 @@ export function EntryEditor({
   const continueFrom = (source: WorkEntry) => {
     // A single stretch uses the times as edited in the form; paused stretches
     // have no time inputs and keep their real times.
-    let timed = draft;
+    let timed: EditorDraft = { ...draft, segmentNotes, entry: { ...draft.entry, note } };
     if (!segments) {
       const start = fromInputDateTime(startInput);
       const end = fromInputDateTime(endInput);
@@ -119,7 +121,7 @@ export function EntryEditor({
         setContinueError("Start and end times are required.");
         return;
       }
-      timed = { ...draft, entry: { ...draft.entry, start, end } };
+      timed = { ...timed, entry: { ...timed.entry, start, end } };
     }
     const result = buildContinuedEntries(source, timed);
     if (result.ok) onSaveMany(result.entries);
@@ -128,7 +130,7 @@ export function EntryEditor({
 
   const handleSave = () => {
     if (segments) {
-      const many = buildSegmentEntries(segments, { title, category, tags, note, details });
+      const many = buildSegmentEntries(segments, { title, category, tags, note, segmentNotes, details });
       if (many.ok) onSaveMany(many.entries);
       else setError(many.error);
       return;
@@ -243,13 +245,33 @@ export function EntryEditor({
 
       <div className="field">
         <label>Note (optional)</label>
-        <textarea
-          className="textarea"
-          rows={3}
-          value={note}
-          placeholder="Anything worth remembering"
-          onChange={(event) => setNote(event.target.value)}
-        />
+        {segments && segmentNotes ? (
+          segments.map((segment, index) => {
+            const range = `${fmtTime(segment.start)}–${fmtTime(segment.end)}`;
+            return (
+              <div key={segment.start} className="segment-note">
+                <div className="muted small">{range}</div>
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  aria-label={`Note for ${range}`}
+                  value={segmentNotes[index]}
+                  onChange={(event) =>
+                    setSegmentNotes(segmentNotes.map((text, i) => (i === index ? event.target.value : text)))
+                  }
+                />
+              </div>
+            );
+          })
+        ) : (
+          <textarea
+            className="textarea"
+            rows={3}
+            value={note}
+            placeholder="Anything worth remembering"
+            onChange={(event) => setNote(event.target.value)}
+          />
+        )}
       </div>
 
       {segments ? (

@@ -125,3 +125,40 @@ describe("fromTimer", () => {
     expect(pastEntryDraft(10 * HOUR).fromTimer).toBeUndefined();
   });
 });
+
+describe("timer notes", () => {
+  const T = 1_800_000_000_000; // 16:00 GMT+8
+  const paused = {
+    startedAt: T,
+    segments: [{ start: T, end: T + HOUR }],
+    resumedAt: T + 2 * HOUR,
+    notes: [{ at: T, text: "a" }, { at: T + 2 * HOUR, text: "b" }],
+  };
+
+  it("fill the note of a timer that was never paused", () => {
+    const draft = stopDraft({ startedAt: T, segments: [], resumedAt: T, notes: paused.notes }, T + 3 * HOUR);
+    expect(draft.entry.note).toBe("16:00 a\n18:00 b");
+    expect(draft.segmentNotes).toBeUndefined();
+  });
+
+  it("are split over the stretches of a paused timer", () => {
+    expect(stopDraft(paused, T + 3 * HOUR).segmentNotes).toEqual(["16:00 a", "18:00 b"]);
+  });
+
+  it("are kept when no active time was recorded", () => {
+    const draft = stopDraft({ startedAt: T, segments: [], resumedAt: null, notes: [{ at: T, text: "a" }] }, T + HOUR);
+    expect(draft.entry.note).toBe("16:00 a");
+  });
+
+  it("are kept by both kinds of auto-stop", () => {
+    expect(autoStopDraft(paused, T + 2 * HOUR + AUTO_STOP_MS)).toMatchObject({
+      autoStopped: "limit",
+      segmentNotes: ["16:00 a", "18:00 b"],
+    });
+    const left = { ...paused, resumedAt: null, notes: [{ at: T, text: "a" }] };
+    expect(autoStopDraft(left, T + HOUR + AUTO_STOP_MS)).toMatchObject({
+      autoStopped: "paused",
+      entry: { note: "16:00 a" },
+    });
+  });
+});

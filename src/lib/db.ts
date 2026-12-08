@@ -1,5 +1,5 @@
 import { get, set } from "idb-keyval";
-import type { Running, Segment, Settings, SyncState, WorkEntry } from "../types";
+import type { Running, Segment, Settings, SyncState, TimerNote, WorkEntry } from "../types";
 import { DEFAULT_SETTINGS } from "../types";
 
 const ENTRIES_KEY = "tasktick:entries";
@@ -78,6 +78,11 @@ function isSegment(value: unknown): value is Segment {
   );
 }
 
+function isTimerNote(value: unknown): value is TimerNote {
+  const note = value as TimerNote | null;
+  return typeof note?.at === "number" && Number.isFinite(note.at) && typeof note.text === "string";
+}
+
 /**
  * The finished stretches of a stored timer. Timers from before stretches were
  * kept have none (never paused), or only a total `elapsedMs` of active time,
@@ -108,7 +113,13 @@ export function loadRunning(): Running | null {
         : typeof parsed.resumedAt === "number"
           ? parsed.resumedAt
           : startedAt;
-    return { startedAt, segments: storedSegments(parsed, startedAt), resumedAt };
+    return {
+      startedAt,
+      segments: storedSegments(parsed, startedAt),
+      resumedAt,
+      ...(Array.isArray(parsed.notes) ? { notes: parsed.notes.filter(isTimerNote) } : {}),
+      ...(isTimerNote(parsed.noteDraft) ? { noteDraft: parsed.noteDraft } : {}),
+    };
   } catch {
     return null;
   }
